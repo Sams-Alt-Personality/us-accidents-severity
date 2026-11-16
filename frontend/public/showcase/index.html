@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>US Accident Severity Prediction</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout concept: the page is a drive down one road. The hero is a highway guide sign,
+   the class imbalance is drawn as lane widths, and the pipeline steps are mile plates.
+   Type: Barlow Condensed (signage-style display), Barlow (text), IBM Plex Mono (data). */
+:root {
+  color-scheme: light;
+  --bg: #F6F7F9;
+  --surface: #FFFFFF;
+  --ink: #15181C;
+  --ink2: #4B5560;
+  --line: #D8DDE2;
+  --accent: #C8420B;
+  --sign: #FFC52E;
+  --asphalt: #23282D;
+  --asphalt-ink: #E9EDEF;
+  --paint: #F0B90B;
+  --s1: #F2C94C;
+  --s2: #E8923A;
+  --s3: #CC4B2C;
+  --s4: #7C1D2B;
+  --heat: #F08A24;
+  --bar: #E0561B;
+  --bench: #7B8791;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif;
+  --font-body: 'Barlow', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 17px/1.6 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); }
+.wrap { max-width: 1120px; margin: 0 auto; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+p { margin: 0 0 1em; max-width: 66ch; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.hazard { height: 14px; background: repeating-linear-gradient(-45deg, #FFC52E 0 14px, #15181C 14px 28px); margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px))); }
+/* nav */
+.nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 31; background: var(--bg); border-bottom: 1px solid var(--line); }
+.nav .wrap { display: flex; align-items: center; gap: 20px; height: 52px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+.nav .wrap::-webkit-scrollbar { display: none; }
+.nav .brand { font: 700 18px var(--font-display); letter-spacing: .06em; text-transform: uppercase; margin-right: auto; color: var(--ink); text-decoration: none; }
+.nav a.l { font: 500 14px var(--font-body); color: var(--ink2); text-decoration: none; padding: 6px 2px; border-bottom: 2px solid transparent; }
+.nav a.l:hover { color: var(--ink); border-bottom-color: var(--paint); }
+
+/* section scaffolding */
+section { padding-block: clamp(48px, 8vw, 96px); border-top: 1px solid var(--line); }
+section.first { border-top: 0; padding-top: clamp(28px, 5vw, 56px); }
+.eyebrow { font: 500 12px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); margin: 0 0 14px; }
+h2 { font: 700 clamp(34px, 5.4vw, 58px)/.98 var(--font-display); text-transform: uppercase; letter-spacing: .01em; margin: 0 0 22px; text-wrap: balance; max-width: 18ch; }
+h3 { font: 700 24px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: .02em; margin: 0 0 8px; }
+.lede { font-size: clamp(18px, 2.1vw, 21px); color: var(--ink2); max-width: 60ch; }
+
+/* hero sign */
+.sign { position: relative; background: var(--sign); color: #111; border-radius: 20px; padding: clamp(30px, 5vw, 56px); }
+.sign::before { content: ""; position: absolute; inset: 11px; border: 3px solid #111; border-radius: 12px; pointer-events: none; }
+.sign .warn { position: absolute; right: clamp(28px, 5vw, 64px); bottom: clamp(84px, 9vw, 112px); width: clamp(96px, 15vw, 190px); height: auto; }
+@media (max-width: 700px) { .sign .warn { display: none; } }
+.sign-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font: 500 13px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; opacity: .9; }
+.sign h1 { font: 800 clamp(48px, 10vw, 118px)/.9 var(--font-display); text-transform: uppercase; letter-spacing: .005em; margin: clamp(22px, 4vw, 44px) 0 22px; text-wrap: balance; }
+.sign p { font-size: clamp(18px, 2.2vw, 23px); line-height: 1.4; max-width: 34ch; margin: 0 0 28px; }
+.sign-foot { display: flex; flex-wrap: wrap; gap: 8px 22px; font: 500 14px var(--font-mono); letter-spacing: .06em; border-top: 2px solid rgba(17,17,17,.7); padding-top: 16px; }
+
+/* lanes */
+.lanes { margin: 36px 0 0; }
+.road { display: flex; height: 104px; background: var(--asphalt); border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+.lane { position: relative; min-width: 7px; }
+.lane + .lane { border-left: 3px dashed var(--paint); }
+.lane::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: var(--c); }
+.lane span { position: absolute; left: 16px; top: 12px; font: 600 15px var(--font-display); letter-spacing: .12em; text-transform: uppercase; color: var(--asphalt-ink); }
+.lane-legend { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 20px; }
+.lane-legend li { display: grid; grid-template-columns: 14px 1fr; gap: 0 10px; align-items: baseline; }
+.lane-legend i { width: 14px; height: 14px; border-radius: 3px; background: var(--c); display: block; transform: translateY(2px); }
+.lane-legend b { font: 600 15px var(--font-body); }
+.lane-legend small { grid-column: 2; color: var(--ink2); font-size: 14px; line-height: 1.35; }
+figcaption { margin-top: 16px; color: var(--ink2); font-size: 16px; max-width: 70ch; }
+
+/* two-column */
+.split { display: grid; grid-template-columns: 1.05fr 1fr; gap: clamp(28px, 5vw, 64px); align-items: start; }
+@media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
+
+/* confusion grid */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; min-width: 0; }
+.panel h3 { margin-bottom: 4px; }
+.panel .sub { color: var(--ink2); font-size: 15px; margin: 0 0 16px; }
+.cm { display: grid; grid-template-columns: 74px repeat(4, 1fr); gap: 4px; font: 500 13px var(--font-mono); font-variant-numeric: tabular-nums; }
+.cm div { padding: 9px 4px; text-align: center; border-radius: 5px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.cm .h { background: none; color: var(--ink2); font-size: 12px; }
+.cm .rl { text-align: left; background: none; color: var(--ink2); padding-left: 0; }
+.cm .hot { background: color-mix(in srgb, var(--s2) 38%, var(--surface)); }
+.cm .ok { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cm-axis { display: flex; justify-content: space-between; color: var(--ink2); font: 500 12px var(--font-mono); margin: 0 0 6px 78px; }
+.kpis { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 18px; }
+.kpi b { display: block; font: 700 40px/1 var(--font-display); }
+.kpi span { color: var(--ink2); font-size: 14px; }
+
+/* pipeline */
+.steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+.step { display: grid; grid-template-columns: 46px 1fr; gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+.plate { width: 46px; height: 58px; border-radius: 6px; background: #F7F9F8; color: #12161A; border: 2px solid #111; position: relative; display: grid; place-items: end center; padding-bottom: 7px; font: 700 26px/1 var(--font-display); }
+.plate::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 18px; background: var(--sign); border-radius: 3px 3px 0 0; }
+.step h3 { font-size: 21px; margin-bottom: 4px; }
+.step p { margin: 0; font-size: 15.5px; color: var(--ink2); line-height: 1.5; }
+.step .mono { color: var(--ink); font-size: 13.5px; }
+
+/* novelty */
+.trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 8px; }
+.trio .panel p { margin: 0; color: var(--ink2); font-size: 16px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
+.tag { font: 500 12.5px var(--font-mono); padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); }
+
+/* ablation matrix */
+.matrix { display: grid; grid-template-columns: 110px 1fr 1fr; gap: 10px; margin-top: 8px; }
+.matrix .ax { font: 500 12px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); display: flex; align-items: center; }
+.matrix .ax.top { justify-content: center; }
+.cell { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; min-width: 0; }
+.cell.best { border: 2px solid var(--accent); }
+.cell .big { font: 700 54px/1 var(--font-display); }
+.cell .big small { font: 500 12px var(--font-mono); letter-spacing: .08em; color: var(--ink2); margin-left: 8px; text-transform: uppercase; }
+.cell .acc { color: var(--ink2); font-size: 14px; margin: 4px 0 14px; }
+.badge { display: inline-block; font: 600 12px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; background: var(--accent); color: #fff; padding: 2px 8px; border-radius: 4px; margin-bottom: 8px; }
+.mini { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-items: end; height: 112px; }
+.mini div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 4px; font: 500 11px var(--font-mono); color: var(--ink2); }
+.mini i { display: block; width: 100%; background: var(--c); border-radius: 3px 3px 0 0; min-height: 2px; }
+.mini-cap { font: 500 12px var(--font-mono); color: var(--ink2); margin: 12px 0 0; letter-spacing: .04em; }
+@media (max-width: 720px) {
+  .matrix { grid-template-columns: 1fr; }
+  .matrix .ax { display: none; }
+}
+.deltas { list-style: none; padding: 0; margin: 22px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.deltas li { border-left: 4px solid var(--accent); padding: 4px 0 4px 14px; font-size: 16px; }
+.deltas b { font: 600 15px var(--font-mono); }
+
+/* explorer */
+.seg { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 22px; }
+.seg button { font: 500 14px var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.rows { display: grid; gap: 8px; }
+.row { display: grid; grid-template-columns: minmax(170px, 250px) 1fr 62px; gap: 14px; align-items: center; padding: 6px 10px; border-radius: 8px; }
+.row.dep { background: color-mix(in srgb, var(--accent) 12%, transparent); outline: 2px solid var(--accent); outline-offset: -2px; }
+.row .nm { font-size: 15px; line-height: 1.25; }
+.row .nm em { display: block; font: 500 11.5px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink2); font-style: normal; margin-top: 2px; }
+.row .trk { height: 20px; background: color-mix(in srgb, var(--ink) 8%, transparent); border-radius: 4px; overflow: hidden; }
+.row .fill { height: 100%; background: var(--bar); border-radius: 4px; transition: width .35s ease; }
+.row.bench .fill { background: repeating-linear-gradient(135deg, var(--bench) 0 6px, transparent 6px 11px); outline: 1px solid var(--bench); outline-offset: -1px; }
+.row .v { font: 500 15px var(--font-mono); text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .row { grid-template-columns: 1fr 56px; } .row .nm { grid-column: 1 / -1; } }
+.note { color: var(--ink2); font-size: 15px; margin-top: 16px; }
+@media (prefers-reduced-motion: reduce) { .row .fill { transition: none; } html { scroll-behavior: auto; } }
+
+/* heat table */
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { padding: 10px 14px; text-align: right; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+th { font: 500 12px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); }
+tr:last-child td { border-bottom: 0; }
+td.h { font: 500 14px var(--font-mono); font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--heat) calc(var(--v) * 55%), transparent); }
+tr.dep td:first-child { font-weight: 600; }
+tr.dep td:first-child::after { content: " · deployed"; font: 500 11px var(--font-mono); color: var(--accent); letter-spacing: .06em; text-transform: uppercase; }
+
+/* leak compare */
+.leak { display: grid; gap: 14px; margin-top: 8px; }
+.leak .bar { display: grid; grid-template-columns: minmax(180px, 260px) 1fr 64px; gap: 14px; align-items: center; }
+.leak .trk { height: 34px; background: color-mix(in srgb, var(--ink) 8%, transparent); border-radius: 5px; overflow: hidden; }
+.leak .fill { height: 100%; }
+.leak .a { background: var(--bar); }
+.leak .b { background: repeating-linear-gradient(135deg, var(--bench) 0 8px, transparent 8px 14px); outline: 1px solid var(--bench); outline-offset: -1px; }
+.leak .v { font: 600 18px var(--font-mono); text-align: right; }
+@media (max-width: 640px) { .leak .bar { grid-template-columns: 1fr 60px; } .leak .bar > span:first-child { grid-column: 1 / -1; } }
+
+/* system */
+.flow { display: grid; grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr) 84px minmax(0, 1fr); gap: 12px; align-items: stretch; margin-top: 8px; }
+.flow + .flow { margin-top: 12px; }
+.node { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; min-width: 0; }
+.node b { display: block; font: 700 22px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: .02em; margin-bottom: 6px; }
+.node span { color: var(--ink2); font-size: 15px; line-height: 1.45; display: block; }
+.node.key { background: var(--asphalt); border-color: var(--asphalt); }
+.node.key b { color: var(--asphalt-ink); }
+.node.key span { color: #A9B4BC; }
+.arr { display: grid; place-items: center; font: 500 11.5px var(--font-mono); color: var(--ink2); text-align: center; letter-spacing: .04em; min-width: 72px; }
+.arr::after { content: "\2192"; font-size: 26px; color: var(--ink); line-height: 1; }
+@media (max-width: 860px) {
+  .flow { grid-template-columns: 1fr; }
+  .arr { min-width: 0; padding: 2px 0; }
+  .arr::after { content: "\2193"; }
+}
+.cmds { margin-top: 28px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.code { position: relative; background: var(--asphalt); color: var(--asphalt-ink); border-radius: 12px; padding: 16px 78px 16px 18px; font: 400 14px/1.7 var(--font-mono); overflow-x: auto; }
+.code small { display: block; font: 500 11.5px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: #8E9AA3; margin-bottom: 6px; }
+.code pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.code button { position: absolute; right: 12px; top: 12px; font: 500 12px var(--font-mono); background: transparent; color: var(--asphalt-ink); border: 1px solid #55616B; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+.code button:hover { background: #2A3239; }
+
+/* status */
+.status { list-style: none; margin: 8px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--surface); }
+.status li { display: grid; grid-template-columns: 130px 1fr; gap: 6px 18px; padding: 16px 20px; border-bottom: 1px solid var(--line); align-items: baseline; }
+.status li:last-child { border-bottom: 0; }
+.status b { font-weight: 600; }
+.status span.d { color: var(--ink2); font-size: 15px; display: block; }
+.pill { justify-self: start; font: 600 12px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; border: 1.5px solid currentColor; }
+.pill.done { color: #1B7F4B; }
+.pill.conf { color: #1E5FA8; }
+.pill.prog { color: #9A6A00; }
+.pill.plan { color: var(--ink2); }
+@media (max-width: 560px) { .status li { grid-template-columns: 1fr; } }
+
+footer { border-top: 1px solid var(--line); padding-block: 40px 56px; color: var(--ink2); font-size: 15px; }
+footer .wrap { display: grid; gap: 8px; }
+footer p { margin: 0; max-width: 80ch; }
+</style>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top">Severity 1–4</a>
+    <a class="l" href="#problem">Problem</a>
+    <a class="l" href="#pipeline">Pipeline</a>
+    <a class="l" href="#novelty">Novelty</a>
+    <a class="l" href="#results">Results</a>
+    <a class="l" href="#system">System</a>
+    <a class="l" href="#status">Status</a>
+  </div>
+</header>
+<div class="hazard" aria-hidden="true"></div>
+
+<main id="top">
+  <section class="first">
+    <div class="wrap">
+      <div class="sign">
+        <div class="sign-top"><span>ML + DevOps lab</span><span>Air University · Islamabad</span></div>
+        <h1>US Accident<br>Severity Prediction</h1>
+        <p>A Random Forest that rates a crash from 1 to 4 using only what is known before the accident is analysed.</p>
+        <svg class="warn" viewBox="0 0 100 100" aria-hidden="true"><rect x="17" y="17" width="66" height="66" rx="7" transform="rotate(45 50 50)" fill="#111"/><rect x="46.5" y="27" width="7" height="30" rx="2" fill="#FFC52E"/><circle cx="50" cy="68" r="4.6" fill="#FFC52E"/></svg>
+        <div class="sign-foot"><span>Sameen</span><span>Random Forest</span><span>36 inputs</span><span>277,506 accidents</span></div>
+      </div>
+
+      <figure class="lanes">
+        <div class="road" role="img" aria-label="Share of accidents by severity: Severity 2 is 91.9 percent, Severity 3 is 3.9, Severity 4 is 2.3, Severity 1 is 1.9.">
+          <div class="lane" style="flex: 91.9 1 0; --c: var(--s2)"><span>Severity 2</span></div>
+          <div class="lane" style="flex: 3.9 1 0; --c: var(--s3)"></div>
+          <div class="lane" style="flex: 2.3 1 0; --c: var(--s4)"></div>
+          <div class="lane" style="flex: 1.9 1 0; --c: var(--s1)"></div>
+        </div>
+        <ul class="lane-legend">
+          <li style="--c: var(--s1)"><i></i><b>Severity 1 · 1.9%</b><small>Least impact on traffic</small></li>
+          <li style="--c: var(--s2)"><i></i><b>Severity 2 · 91.9%</b><small>Short to moderate delay</small></li>
+          <li style="--c: var(--s3)"><i></i><b>Severity 3 · 3.9%</b><small>Longer delay</small></li>
+          <li style="--c: var(--s4)"><i></i><b>Severity 4 · 2.3%</b><small>Greatest impact on traffic</small></li>
+        </ul>
+        <figcaption>The road is one lane wide. Lane widths show each severity's share of the 277,506 cleaned accidents, so a model that always answers “2” is right 91.9% of the time.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="problem">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow">The problem</p>
+        <h2>High accuracy can mean nothing</h2>
+        <p class="lede">Severity is the label in the US Accidents dataset: 1 for little effect on traffic, 4 for a major one. With nine in ten accidents at level 2, accuracy rewards ignoring the rare, serious cases.</p>
+        <p>The first neural network proved it. It scored 91.9% accuracy while predicting Severity 2 for every one of the 55,502 test accidents. Its macro F1, which averages the four classes equally, was 0.24.</p>
+        <p>So this project judges models by macro metrics and per-class recall, and reports accuracy beside them.</p>
+        <div class="kpis">
+          <div class="kpi"><b class="mono" style="font-size:34px">91.9%</b><span>accuracy</span></div>
+          <div class="kpi"><b class="mono" style="font-size:34px">0.24</b><span>macro F1</span></div>
+          <div class="kpi"><b class="mono" style="font-size:34px">0%</b><span>recall on 1, 3 and 4</span></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>First neural network, test set</h3>
+        <p class="sub">Every column except “2” is empty.</p>
+        <div class="cm-axis"><span>Predicted →</span></div>
+        <div class="cm" id="cm"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="pipeline">
+    <div class="wrap">
+      <p class="eyebrow">Data and pipeline</p>
+      <h2>From 2 million rows to one model file</h2>
+      <p class="lede">US Accidents from Kaggle, read in chunks. Each step below ran in the training notebook, in this order.</p>
+      <ol class="steps">
+        <li class="step"><div class="plate">1</div><div><h3>Load</h3><p>2022–2023 accidents only, read in chunks to fit in memory.</p><span class="mono">2,009,085 rows</span></div></li>
+        <li class="step"><div class="plate">2</div><div><h3>Sample</h3><p>A stratified 300,000-row sample that keeps the severity mix.</p><span class="mono">300,000 rows</span></div></li>
+        <li class="step"><div class="plate">3</div><div><h3>Clean</h3><p>Removed rows with missing values and durations longer than 24 hours.</p><span class="mono">277,506 rows</span></div></li>
+        <li class="step"><div class="plate">4</div><div><h3>Engineer time</h3><p>Six features from the accident start time.</p><span class="mono">Month · Hour · DayOfWeek · Is_Weekend · Season · Is_Rush_Hour</span></div></li>
+        <li class="step"><div class="plate">5</div><div><h3>Split</h3><p>80/20, stratified so the test set keeps the same imbalance.</p><span class="mono">222,004 train · 55,502 test</span></div></li>
+        <li class="step"><div class="plate">6</div><div><h3>Preprocess</h3><p>Encoders and scaler learn from the training split only. Duration, distance, city and year are dropped.</p><span class="mono">36 inputs</span></div></li>
+        <li class="step"><div class="plate">7</div><div><h3>Balance</h3><p>SMOTE adds synthetic examples of the rare severities, in the training split only.</p><span class="mono">test data untouched</span></div></li>
+        <li class="step"><div class="plate">8</div><div><h3>Compare</h3><p>Random Forest, XGBoost, Decision Tree and a neural network, each with and without SMOTE.</p><span class="mono">10 experiments</span></div></li>
+        <li class="step"><div class="plate">9</div><div><h3>Export</h3><p>One bundle holds the preprocessing and the forest, so the API takes raw inputs.</p><span class="mono">40 trees · 62.7 MB</span></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="novelty">
+    <div class="wrap">
+      <p class="eyebrow">Novelty</p>
+      <h2>What this adds to the base paper</h2>
+      <p class="lede">The base paper is Tang et al. (2025), on the same dataset. This project extends it in three ways.</p>
+      <div class="trio">
+        <div class="panel">
+          <h3>Time as a feature</h3>
+          <div class="tags"><span class="tag">Month</span><span class="tag">Hour</span><span class="tag">DayOfWeek</span><span class="tag">Is_Weekend</span><span class="tag">Season</span><span class="tag">Is_Rush_Hour</span></div>
+          <p>Six features built from when the accident started, tested one switch at a time against the same model without them.</p>
+        </div>
+        <div class="panel">
+          <h3>Only what is known beforehand</h3>
+          <div class="tags"><span class="tag">no Duration</span><span class="tag">no Distance</span><span class="tag">no City</span></div>
+          <p>Duration and distance exist only after an accident is cleared. Removing them makes the model usable for a real prediction, and shows how much a leaky setup flatters the score.</p>
+        </div>
+        <div class="panel">
+          <h3>Judged class by class</h3>
+          <div class="tags"><span class="tag">macro F1</span><span class="tag">macro recall</span><span class="tag">recall per severity</span></div>
+          <p>Every run reports recall for each of the four severities, so a model cannot hide behind the dominant class.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="results">
+    <div class="wrap">
+      <p class="eyebrow">Results</p>
+      <h2>Which switch moves the needle</h2>
+      <p class="lede">Four Random Forests, one change at a time. Cards show macro F1, accuracy, and recall for severities 1 to 4.</p>
+      <div class="matrix" id="matrix"></div>
+      <ul class="deltas" id="deltas"></ul>
+
+      <h3 style="margin-top:64px">All 11 runs</h3>
+      <p class="note" style="margin:0 0 14px">Pick a metric. Bars share one 0 to 1 scale. The hatched bar uses post-accident inputs and is shown as a benchmark, not a deployable model.</p>
+      <div class="seg" id="seg" role="group" aria-label="Metric"></div>
+      <div class="rows" id="rows" aria-live="polite"></div>
+
+      <h3 style="margin-top:64px">Recall by severity</h3>
+      <p class="note" style="margin:0 0 14px">Share of real accidents of each severity that the model caught. Darker cells are better.</p>
+      <div class="scroll"><table id="heat"></table></div>
+      <p class="note">Severity 4 stays hard: the deployed model catches 7% of them. The neural network with SMOTE catches the most (31%) but is wrong about severity 2 far more often.</p>
+    </div>
+  </section>
+
+  <section id="inputs">
+    <div class="wrap">
+      <p class="eyebrow">Why inputs matter</p>
+      <h2>The same forest, with and without hindsight</h2>
+      <p class="lede">Adding duration, distance and city lifts the score a lot. A person asking “how bad will this be?” cannot supply them.</p>
+      <div class="leak" id="leak"></div>
+      <p class="note">Random Forest with temporal features and SMOTE, same split. Severity 3 recall rises from 11% to 66% once hindsight is included.</p>
+    </div>
+  </section>
+
+  <section id="system">
+    <div class="wrap">
+      <p class="eyebrow">The application</p>
+      <h2>A form, an API and a model</h2>
+      <p class="lede">The Angular form is generated from the model's own input schema, so the 36 fields always match what the model expects.</p>
+      <div class="flow">
+        <div class="node"><b>Angular form</b><span>36 validated fields, shown at localhost:4200</span></div>
+        <div class="arr">via dev proxy</div>
+        <div class="node"><b>Flask API</b><span>/health and /predict, with schema checks and clear errors</span></div>
+        <div class="arr">predict</div>
+        <div class="node key"><b>Model bundle</b><span>Preprocessing and Random Forest in one file, 40 trees, 62.7 MB</span></div>
+      </div>
+      <div class="flow">
+        <div class="node"><b>git push</b><span>Source and model go to the main branch</span></div>
+        <div class="arr">triggers</div>
+        <div class="node"><b>GitHub Actions</b><span>Backend structure test and Angular production build</span></div>
+        <div class="arr">deploys</div>
+        <div class="node"><b>GitHub Pages</b><span>The static form only. Predictions need the API running.</span></div>
+      </div>
+      <div class="cmds">
+        <div class="code"><small>Terminal 1 · API</small><pre>python backend\app.py</pre><button type="button" data-copy="python backend\app.py">Copy</button></div>
+        <div class="code"><small>Terminal 2 · Form</small><pre>cd frontend
+ng serve --open --proxy-config proxy.conf.json</pre><button type="button" data-copy="cd frontend&#10;ng serve --open --proxy-config proxy.conf.json">Copy</button></div>
+        <div class="code"><small>Tests</small><pre>python -m pytest -q</pre><button type="button" data-copy="python -m pytest -q">Copy</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="status">
+    <div class="wrap">
+      <p class="eyebrow">Where it stands</p>
+      <h2>Done, configured and still open</h2>
+      <ul class="status">
+        <li><span class="pill done">Done</span><div><b>Base paper approach implemented</b><span class="d">The benchmark configuration reaches 0.934 accuracy and 0.936 AUC-ROC. Comparison with the paper's published figures is still to be checked.</span></div></li>
+        <li><span class="pill done">Done</span><div><b>Backend</b><span class="d">Flask API with 5 automated tests passing locally and a successful /predict call.</span></div></li>
+        <li><span class="pill done">Done</span><div><b>Frontend</b><span class="d">Angular form with all 36 model inputs, built from the model's schema.</span></div></li>
+        <li><span class="pill done">Done</span><div><b>Repository</b><span class="d">Source and the compact model bundle are on GitHub.</span></div></li>
+        <li><span class="pill done">Done</span><div><b>Novelty experiments</b><span class="d">Ten runs across four models, with per-class recall, saved as a results file.</span></div></li>
+        <li><span class="pill conf">Configured</span><div><b>CI and Pages workflows</b><span class="d">Both workflows are in the repository. The Pages site serves the form only.</span></div></li>
+        <li><span class="pill prog">In progress</span><div><b>Literature review and citations</b><span class="d">Supporting references for the gap are being finalised.</span></div></li>
+        <li><span class="pill plan">Planned</span><div><b>Repeat runs and feature importance</b><span class="d">Results come from one split and one seed. Repeating with several seeds will show how stable the gains are.</span></div></li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<div class="hazard" aria-hidden="true"></div>
+<footer>
+  <div class="wrap">
+    <p><a href="https://github.com/Sams-Alt-Personality/us-accidents-severity">github.com/Sams-Alt-Personality/us-accidents-severity</a></p>
+    <p>Data: US Accidents, Kaggle (sobhanmoosavi/us-accidents). Research and teaching prototype. It is not a safety tool and should not inform real decisions.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  // Metrics from model_results_deployable.csv (test set, 55,502 accidents)
+  var RUNS = [
+    { id: 'rf00', name: 'Random Forest', cfg: 'no temporal · no SMOTE', acc: .9194, rec: .2637, f1: .2659, auc: .8146, r: [.0440, .9996, .0028, .0085] },
+    { id: 'rf01', name: 'Random Forest', cfg: 'no temporal · SMOTE',    acc: .8515, rec: .4411, f1: .4022, auc: .7954, r: [.4288, .9031, .2292, .2034] },
+    { id: 'rf10', name: 'Random Forest', cfg: 'temporal · no SMOTE',    acc: .9216, rec: .3007, f1: .3234, auc: .8492, r: [.1816, .9987, .0079, .0148] },
+    { id: 'rf11', name: 'Random Forest', cfg: 'temporal · SMOTE',       acc: .9057, rec: .4287, f1: .4205, auc: .8366, r: [.5684, .9676, .1083, .0707], dep: true },
+    { id: 'xg10', name: 'XGBoost',       cfg: 'temporal · no SMOTE',    acc: .9219, rec: .3145, f1: .3387, auc: .8542, r: [.2369, .9978, .0125, .0109] },
+    { id: 'xg11', name: 'XGBoost',       cfg: 'temporal · SMOTE',       acc: .8978, rec: .4272, f1: .3832, auc: .8224, r: [.6273, .9603, .0435, .0776] },
+    { id: 'dt10', name: 'Decision Tree', cfg: 'temporal · no SMOTE',    acc: .9143, rec: .3711, f1: .3988, auc: .7727, r: [.3699, .9828, .0782, .0536] },
+    { id: 'dt11', name: 'Decision Tree', cfg: 'temporal · SMOTE',       acc: .8068, rec: .4798, f1: .3763, auc: .7564, r: [.6966, .8507, .2074, .1646] },
+    { id: 'ml10', name: 'Neural network', cfg: 'temporal · no SMOTE',   acc: .9202, rec: .2866, f1: .3000, auc: .8099, r: [.1479, .9986, 0, 0] },
+    { id: 'ml11', name: 'Neural network', cfg: 'temporal · SMOTE',      acc: .7301, rec: .5232, f1: .3655, auc: .7910, r: [.7013, .7585, .3273, .3059] },
+    { id: 'bnch', name: 'Random Forest', cfg: 'temporal · SMOTE · + duration, distance, city', acc: .9341, rec: .6189, f1: .5786, auc: .9360, r: [.8127, .9711, .6560, .0357], bench: true }
+  ];
+  var byId = {}; RUNS.forEach(function (x) { byId[x.id] = x; });
+  var SEV = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'];
+  function f(n, d) { d = (d == null ? 3 : d); var m = Math.pow(10, d); return (Math.round(n * m + 1e-6) / m).toFixed(d); }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+
+  // 1. Confusion grid of the first neural network (every prediction is severity 2)
+  var cm = document.getElementById('cm');
+  var counts = [1068, 50986, 2160, 1288];
+  cm.appendChild(el('div', 'h', ''));
+  for (var p = 1; p <= 4; p++) cm.appendChild(el('div', 'h', 'Sev ' + p));
+  counts.forEach(function (n, i) {
+    cm.appendChild(el('div', 'rl', 'Actual ' + (i + 1)));
+    for (var c = 0; c < 4; c++) {
+      var v = c === 1 ? n : 0;
+      var cls = c === 1 ? 'hot' : '';
+      if (c === 1 && i === 1) cls += ' ok';
+      cm.appendChild(el('div', cls, v.toLocaleString('en-US')));
+    }
+  });
+
+  // 2. Ablation matrix
+  var mx = document.getElementById('matrix');
+  function cell(r) {
+    var d = el('div', 'cell' + (r.dep ? ' best' : ''));
+    var h = '';
+    if (r.dep) h += '<span class="badge">Deployed</span><br>';
+    h += '<div class="big">' + f(r.f1) + '<small>macro F1</small></div>';
+    h += '<div class="acc">Accuracy ' + f(r.acc) + ' · AUC ' + f(r.auc) + '</div><div class="mini">';
+    r.r.forEach(function (v, i) {
+      h += '<div><span>' + Math.round(v * 100) + '</span><i style="height:' + Math.max(v * 62, 2) + 'px;--c:' + SEV[i] + '"></i><span>' + (i + 1) + '</span></div>';
+    });
+    h += '</div><p class="mini-cap">Recall % by severity 1 to 4</p>';
+    d.innerHTML = h; return d;
+  }
+  mx.appendChild(el('div', 'ax', ''));
+  mx.appendChild(el('div', 'ax top', 'Without SMOTE'));
+  mx.appendChild(el('div', 'ax top', 'With SMOTE'));
+  mx.appendChild(el('div', 'ax', 'No temporal features'));
+  mx.appendChild(cell(byId.rf00)); mx.appendChild(cell(byId.rf01));
+  mx.appendChild(el('div', 'ax', 'With temporal features'));
+  mx.appendChild(cell(byId.rf10)); mx.appendChild(cell(byId.rf11));
+
+  var dl = document.getElementById('deltas');
+  function sg(n) { return (n >= 0 ? '+' : '') + n.toFixed(2); }
+  [
+    ['Temporal features', sg(byId.rf10.f1 - byId.rf00.f1), 'macro F1 without SMOTE. With SMOTE the gain is ' + sg(byId.rf11.f1 - byId.rf01.f1) + '.'],
+    ['SMOTE', sg(byId.rf11.f1 - byId.rf10.f1), 'macro F1 with temporal features. Accuracy falls ' + (byId.rf10.acc - byId.rf11.acc).toFixed(3) + ' as the model stops defaulting to severity 2.'],
+    ['Severity 1 recall', f(byId.rf00.r[0], 2) + ' → ' + f(byId.rf11.r[0], 2), 'from the plain baseline to the deployed model.']
+  ].forEach(function (x) { dl.appendChild(el('li', '', '<b>' + x[0] + ' ' + x[1] + '</b><br>' + x[2])); });
+
+  // 3. Metric explorer
+  var METRICS = [
+    { k: 'f1', label: 'Macro F1', get: function (r) { return r.f1; } },
+    { k: 'acc', label: 'Accuracy', get: function (r) { return r.acc; } },
+    { k: 'auc', label: 'AUC-ROC', get: function (r) { return r.auc; } },
+    { k: 'rec', label: 'Macro recall', get: function (r) { return r.rec; } },
+    { k: 'r1', label: 'Recall · Sev 1', get: function (r) { return r.r[0]; } },
+    { k: 'r3', label: 'Recall · Sev 3', get: function (r) { return r.r[2]; } },
+    { k: 'r4', label: 'Recall · Sev 4', get: function (r) { return r.r[3]; } }
+  ];
+  var seg = document.getElementById('seg'), rows = document.getElementById('rows');
+  function draw(m) {
+    var sorted = RUNS.slice().sort(function (a, b) { return m.get(b) - m.get(a); });
+    rows.innerHTML = '';
+    sorted.forEach(function (r) {
+      var row = el('div', 'row' + (r.dep ? ' dep' : '') + (r.bench ? ' bench' : ''));
+      var tag = r.dep ? ' · deployed' : (r.bench ? ' · benchmark, not deployable' : '');
+      row.innerHTML = '<div class="nm">' + r.name + '<em>' + r.cfg + tag + '</em></div>' +
+        '<div class="trk"><div class="fill" style="width:' + (m.get(r) * 100).toFixed(1) + '%"></div></div>' +
+        '<div class="v">' + f(m.get(r)) + '</div>';
+      rows.appendChild(row);
+    });
+    Array.prototype.forEach.call(seg.children, function (b) { b.setAttribute('aria-pressed', b.dataset.k === m.k ? 'true' : 'false'); });
+  }
+  METRICS.forEach(function (m) {
+    var b = el('button', '', m.label); b.type = 'button'; b.dataset.k = m.k;
+    b.addEventListener('click', function () { draw(m); });
+    seg.appendChild(b);
+  });
+  draw(METRICS[0]);
+
+  // 4. Recall heat table
+  var ht = document.getElementById('heat');
+  var th = '<thead><tr><th>Run</th><th>Sev 1</th><th>Sev 2</th><th>Sev 3</th><th>Sev 4</th></tr></thead><tbody>';
+  RUNS.forEach(function (r) {
+    th += '<tr' + (r.dep ? ' class="dep"' : '') + '><td>' + r.name + ' · ' + r.cfg + '</td>';
+    r.r.forEach(function (v) { th += '<td class="h" style="--v:' + v + '">' + f(v, 2) + '</td>'; });
+    th += '</tr>';
+  });
+  ht.innerHTML = th + '</tbody>';
+
+  // 5. Hindsight comparison
+  var lk = document.getElementById('leak');
+  [
+    ['Macro F1 · before the accident is analysed', byId.rf11.f1, 'a'],
+    ['Macro F1 · with duration, distance, city', byId.bnch.f1, 'b'],
+    ['Severity 3 recall · before analysis', byId.rf11.r[2], 'a'],
+    ['Severity 3 recall · with hindsight', byId.bnch.r[2], 'b']
+  ].forEach(function (x) {
+    lk.appendChild(el('div', 'bar', '<span>' + x[0] + '</span><div class="trk"><div class="fill ' + x[2] + '" style="width:' + (x[1] * 100).toFixed(1) + '%"></div></div><span class="v">' + f(x[1]) + '</span>'));
+  });
+
+  // 6. Copy buttons
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var text = b.getAttribute('data-copy');
+      var pre = b.parentNode.querySelector('pre');
+      function ok() { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1400); }
+      function fallback() {
+        var r = document.createRange(); r.selectNodeContents(pre);
+        var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+        b.textContent = 'Selected'; setTimeout(function () { b.textContent = 'Copy'; }, 1400);
+      }
+      try { navigator.clipboard.writeText(text).then(ok, fallback); } catch (e) { fallback(); }
+    });
+  });
+})();
+</script>
+
+</html>
