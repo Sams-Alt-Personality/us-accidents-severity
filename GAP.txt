@@ -1,0 +1,29 @@
+GAP AND CONTRIBUTION
+
+Base paper: Tang et al. (2025), traffic accident severity prediction on the US Accidents dataset.
+
+Gap addressed:
+1. Severity prediction on this dataset is heavily imbalanced (~92% Severity 2), so overall
+   accuracy hides failure on rare classes. Macro-averaged metrics and per-class recall are
+   needed to judge a model honestly.
+2. Temporal context (hour, month, weekday, season, rush hour) derived from the accident
+   start time is not used as engineered features [VERIFY against Tang et al. before submitting].
+3. Information only known after an accident (duration, distance) can inflate results for a
+   model that is meant to predict severity beforehand.
+
+Contribution:
+- Leak-free pipeline (encoders/scaler fitted on training data only) using 36 features
+  available before analysis, including 6 engineered temporal features.
+- A controlled ablation (temporal features x SMOTE) over four research-backed models
+  (Random Forest, XGBoost, Decision Tree, MLP) with macro metrics and per-class recall.
+- A quantified comparison showing how much reported performance depends on post-accident
+  features (macro F1 0.579 with them vs 0.421 without, Random Forest + SMOTE).
+
+Key results (Random Forest, test set, deployable features):
+- Temporal features: macro F1 0.266 -> 0.323, AUC 0.815 -> 0.849 (no SMOTE).
+- SMOTE with temporal features: macro F1 0.323 -> 0.421, Severity-1 recall 0.18 -> 0.57.
+- Deployed model: Random Forest + temporal features + SMOTE (best macro F1 among all
+  deployable runs).
+
+Limitations: results are from a single train/test split and seed; Severity-4 recall remains
+low (0.07 for the deployed model).
