@@ -18,8 +18,6 @@ kaggle.json
 !data/sample_inputs.csv
 !docs/model_results_deployable.csv
 
-# Model file is over GitHub's 100 MB limit
-
 # OS / logs
 .DS_Store
 Thumbs.db

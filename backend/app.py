@@ -1,4 +1,6 @@
+import os
 from pathlib import Path
+
 import joblib
 import pandas as pd
 from flask import Flask, jsonify, request
@@ -45,4 +47,5 @@ def predict():
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    # Local runs stay on 127.0.0.1; the Docker image sets FLASK_HOST=0.0.0.0.
+    app.run(host=os.environ.get("FLASK_HOST", "127.0.0.1"), port=5000, debug=False)

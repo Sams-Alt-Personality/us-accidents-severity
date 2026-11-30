@@ -1,43 +1,130 @@
-<main class="shell">
-  <header><h1>US Accident Severity Prediction Sameen</h1>
-    <p>Teaching prototype - Random Forest on the US Accidents dataset</p></header>
-  @if (deployedStatic) {
-    <aside class="notice">Static GitHub Pages demonstration only.
-      Predictions require Flask and Angular running locally.</aside>
-  }
-  <form (ngSubmit)="submit()">
-    <h2>Model input features ({{fields.length}})</h2>
-    <div class="grid">
-      @for (field of fields; track field.name) {
-        <label>{{field.label}}
-          @if (field.kind === 'number') {
-            <input type="number" step="any" [name]="field.name"
-              [min]="field.min ?? null" [max]="field.max ?? null"
-              [(ngModel)]="values[field.name]" [required]="field.required" />
-          } @else {
-            <select [name]="field.name" [(ngModel)]="values[field.name]"
-              [required]="field.required">
-              <option [ngValue]="null">Select a value</option>
-              @for (option of field.options ?? []; track option) {
-                <option [ngValue]="option">{{option}}</option>
-              }
-            </select>
-          }
-        </label>
-      }
+<div class="hazard" aria-hidden="true"></div>
+<main class="page">
+  <header class="sign">
+    <div class="sign-top">
+      <span>ML + DevOps lab</span>
+      <a class="overview" href="showcase/index.html">Project overview &rarr;</a>
     </div>
-    <button type="submit" [disabled]="loading || deployedStatic">
-      {{loading ? 'Predicting...' : 'Run local prediction'}}
-    </button>
-  </form>
-  @if (error) { <p class="error" role="alert">{{error}}</p> }
-  @if (result) {
-    <section class="result"><h2>Predicted severity</h2>
-      <p><strong>{{result.prediction}}</strong></p>
-      @if (result.probabilities) {
-        <p>Class probabilities (Severity 1, 2, 3, 4): {{result.probabilities.join(', ')}}</p>
+    <h1>US Accident<br>Severity Prediction</h1>
+    <p>Describe an accident. The Random Forest rates its impact on traffic from 1 to 4.</p>
+    <div class="sign-foot">
+      <span>Sameen</span><span>Random Forest</span><span>{{fields.length}} inputs</span>
+    </div>
+    <svg class="warn" viewBox="0 0 100 100" aria-hidden="true">
+      <rect x="17" y="17" width="66" height="66" rx="7" transform="rotate(45 50 50)" fill="#111"/>
+      <rect x="46.5" y="27" width="7" height="30" rx="2" fill="#FFC52E"/>
+      <circle cx="50" cy="68" r="4.6" fill="#FFC52E"/>
+    </svg>
+  </header>
+
+  @if (deployedStatic) {
+    <aside class="notice" role="note">
+      <strong>Static GitHub Pages demonstration.</strong>
+      Predictions need Flask and Angular running locally, so the button below is switched off here.
+    </aside>
+  }
+
+  <form (ngSubmit)="submit()" novalidate>
+    <div class="tools">
+      <span class="tools-label">Try an example</span>
+      @for (ex of examples; track ex.label; let i = $index) {
+        <button type="button" class="chip" (click)="loadExample(i)">{{ex.label}}</button>
       }
-      <p>{{result.disclaimer}}</p>
+      <button type="button" class="chip ghost" (click)="clearForm()">Clear form</button>
+    </div>
+
+    @for (group of groups; track group.title) {
+      <fieldset class="group">
+        <legend>{{group.title}}</legend>
+        @if (group.hint) { <p class="group-hint">{{group.hint}}</p> }
+        <div class="grid">
+          @for (field of group.fields; track field.name) {
+            @if (isDerived(field)) {
+              <div class="fld">
+                <span class="lab">{{labelOf(field)}} <em>auto</em></span>
+                <div class="auto">{{showDerived(field)}}</div>
+              </div>
+            } @else if (isFlag(field)) {
+              <div class="fld">
+                <span class="lab">{{labelOf(field)}}</span>
+                <div class="flag" role="group" [attr.aria-label]="labelOf(field)">
+                  <button type="button" [class.on]="values[field.name] === 0" (click)="setFlag(field.name, 0)">No</button>
+                  <button type="button" [class.on]="values[field.name] === 1" (click)="setFlag(field.name, 1)">Yes</button>
+                </div>
+              </div>
+            } @else {
+              <label class="fld">
+                <span class="lab">{{labelOf(field)}}</span>
+                @if (field.kind === 'number') {
+                  <input type="number" step="any" [name]="field.name"
+                    [min]="field.min ?? null" [max]="field.max ?? null"
+                    [ngModel]="values[field.name]"
+                    (ngModelChange)="values[field.name] = $event; recalc()"
+                    [required]="field.required" />
+                } @else {
+                  <select [name]="field.name" [ngModel]="values[field.name]"
+                    (ngModelChange)="values[field.name] = $event; recalc()"
+                    [required]="field.required">
+                    <option [ngValue]="null">Select a value</option>
+                    @for (option of field.options ?? []; track option) {
+                      <option [ngValue]="option">{{option}}</option>
+                    }
+                  </select>
+                }
+                @if (hint(field)) { <small>{{hint(field)}}</small> }
+              </label>
+            }
+          }
+        </div>
+      </fieldset>
+    }
+
+    <div class="actions">
+      <button type="submit" class="run" [disabled]="loading || deployedStatic">
+        {{loading ? 'Predicting...' : 'Run local prediction'}}
+      </button>
+    </div>
+  </form>
+
+  @if (error) { <p class="error" role="alert">{{error}}</p> }
+
+  @if (result) {
+    <section class="result" aria-live="polite">
+      <p class="eyebrow">Model output</p>
+      <div class="verdict">
+        <div class="sevbox" [class.dark]="sev === 4" [style.--c]="'var(--s' + sev + ')'">
+          <span>Severity</span><b>{{sev}}</b>
+        </div>
+        <div class="verdict-text">
+          <h2>{{sevInfo[sev]}}</h2>
+          <p>Predicted impact on traffic, from 1 (least) to 4 (greatest).</p>
+        </div>
+      </div>
+
+      @if (probs.length) {
+        <div class="road" role="img" aria-label="Probability of each severity">
+          @for (p of probs; track p.sev) {
+            <div class="lane" [class.pick]="p.sev === sev" [style.flex]="p.p + ' 1 0'" [style.--c]="'var(--s' + p.sev + ')'">
+              @if (p.p > 0.14) { <span>Severity {{p.sev}} &middot; {{pct(p.p)}}</span> }
+            </div>
+          }
+        </div>
+        <ul class="legend">
+          @for (p of probs; track p.sev) {
+            <li [class.pick]="p.sev === sev" [style.--c]="'var(--s' + p.sev + ')'">
+              <i></i><b>Severity {{p.sev}}</b><span>{{pct(p.p)}}</span>
+            </li>
+          }
+        </ul>
+      }
+      @if (sev === 2) {
+        <p class="context">Severity 2 is the most common outcome: about nine in ten accidents in the training data.</p>
+      }
+      <p class="fine">{{result.disclaimer}}</p>
     </section>
   }
 </main>
+<div class="hazard" aria-hidden="true"></div>
+<footer class="foot">
+  Research and teaching prototype. Not a safety tool; do not use it for real decisions.
+</footer>

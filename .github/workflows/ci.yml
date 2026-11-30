@@ -13,13 +13,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.11'
           cache: pip
           cache-dependency-path: backend/requirements.txt
       - run: python -m pip install -r backend/requirements.txt
-      - run: python -m pytest -q backend/tests/test_structure.py
-      # Model-dependent tests (test_api.py) run locally only: the model file
-      # is not tracked in Git, so the CI runner cannot load it.
+      - run: python -m pytest -q backend/tests
 
   frontend:
     runs-on: ubuntu-latest
@@ -39,3 +37,27 @@ jobs:
         with:
           name: angular-build
           path: frontend/dist/
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker images
+        run: docker compose build
+      - name: Start services and wait until healthy
+        run: docker compose up -d --wait --wait-timeout 180
+      - name: Request a prediction through the frontend
+        run: |
+          curl --fail --silent --show-error \
+            -H 'Content-Type: application/json' \
+            --data-binary @backend/test_payload.json \
+            --output response.json \
+            http://localhost:4200/api/predict
+          cat response.json
+          grep -q '"prediction"' response.json
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop services
+        if: always()
+        run: docker compose down

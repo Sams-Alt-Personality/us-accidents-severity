@@ -1,0 +1,13 @@
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+tests
+test_*
+make_payload.py
+.env
+.env.*
+kaggle.json
+*.csv
+.git
