@@ -23,17 +23,19 @@ test('a user can register, predict from a record, see it saved, and log in again
   await expect(page.getByText('Logged in as E2E User')).toBeVisible();
 
   await page.getByRole('button', { name: 'Accident records' }).click();
-  await page.getByLabel('State').selectOption('TX');
-  await expect(page.getByRole('cell', { name: /, TX$/ }).first()).toBeVisible();
-  await expect(page.getByRole('cell', { name: /, (?!TX)[A-Z]{2}$/ })).toHaveCount(0);
-  await page.getByRole('button', { name: /^Details for/ }).first().click();
+  // The prediction form also has a State field, so look only inside the records panel.
+  const records = page.locator('app-records');
+  await records.getByLabel('State').selectOption('TX');
+  await expect(records.getByRole('cell', { name: /, TX$/ }).first()).toBeVisible();
+  await expect(records.getByRole('cell', { name: /, (?!TX)[A-Z]{2}$/ })).toHaveCount(0);
+  await records.getByRole('button', { name: /^Details for/ }).first().click();
   await page.getByRole('button', { name: 'Use in prediction form' }).click();
   await page.getByRole('button', { name: 'Predict severity' }).click();
   await expect(page.locator('.sevbox b')).toHaveText(/^[1-4]$/);
   const severity = await page.locator('.sevbox b').innerText();
 
   await page.getByRole('button', { name: 'My predictions' }).click();
-  const row = page.locator('tbody tr');
+  const row = page.locator('app-history tbody tr');
   await expect(row).toHaveCount(1);
   await expect(row.locator('td').nth(4)).toHaveText(severity);
 
