@@ -1,0 +1,25 @@
+/* Shared by the account, records and history panels. Colours come from app.css. */
+* { box-sizing: border-box; }
+.panel, .bar { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px clamp(16px, 2.5vw, 26px); margin: 18px 0; }
+.bar, .row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.bar { justify-content: space-between; }
+.row { margin-top: 16px; }
+h2 { font: 700 28px/1 var(--display); text-transform: uppercase; margin: 0 0 6px; }
+h3 { font: 700 22px/1.1 var(--display); margin: 0; }
+.muted { color: var(--ink2); font-size: 15px; margin: 4px 0 0; }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px 20px; margin-top: 14px; }
+label { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }
+input, select { width: 100%; font: 400 16px var(--body); padding: 10px 12px; border: 1.5px solid #AEB7BF; border-radius: 8px; background: #fff; color: var(--ink); }
+.btn { font: 600 14px var(--body); color: var(--ink); background: #fff; border: 1.5px solid var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.btn.main { background: var(--sign); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+input:focus-visible, select:focus-visible, .btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.error { margin: 14px 0 0; background: #FDECE7; border: 2px solid var(--accent); color: #7A1F05; font-weight: 600; padding: 10px 14px; border-radius: 10px; }
+.scroll { overflow-x: auto; margin-top: 16px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.detail { margin-top: 16px; padding: 16px; border: 2px solid var(--ink); border-radius: 12px; }
+dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 18px; margin: 12px 0 0; font-size: 14px; }
+dl div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); }
+dt { color: var(--ink2); }
+dd { margin: 0; font-weight: 600; }

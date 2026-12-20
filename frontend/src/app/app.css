@@ -25,6 +25,11 @@
 
 .notice { margin: 20px 0 0; background: #FFF4D6; border: 2px solid #111; border-radius: 12px; padding: 14px 18px; }
 
+/* section buttons */
+.views { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 0; }
+.views button { font: 700 20px/1 var(--display); text-transform: uppercase; letter-spacing: .03em; color: var(--ink); background: #fff; border: 2px solid #111; border-radius: 8px; padding: 10px 16px 8px; cursor: pointer; }
+.views button.on { background: #15181C; color: var(--sign); }
+
 /* example chips */
 .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 26px 0 18px; }
 .tools-label { font: 500 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); margin-right: 4px; }
@@ -79,7 +84,8 @@ input:invalid:not(:placeholder-shown) { border-color: var(--accent); }
 .legend li.pick { color: #fff; }
 .legend i { width: 14px; height: 14px; border-radius: 3px; background: var(--c); transform: translateY(2px); }
 .legend span { font: 500 15px ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
-.context { margin: 20px 0 0; color: #C9D2D8; max-width: 60ch; }
+.context { margin: 0 0 18px; max-width: 70ch; }
+.result .context { margin: 20px 0 0; color: #C9D2D8; }
 .fine { margin: 14px 0 0; color: #8E9AA3; font-size: 14px; }
 
 .foot { padding: 28px 16px 40px; text-align: center; color: var(--ink2); font-size: 15px; }

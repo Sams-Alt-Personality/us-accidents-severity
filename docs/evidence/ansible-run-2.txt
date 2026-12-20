@@ -1,0 +1,52 @@
+/usr/local/lib/python3.13/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import (
+
+PLAY [Install monitoring tools in all containers] ******************************
+
+TASK [Install Python when it is missing] ***************************************
+ok: [accidents-frontend]
+ok: [accidents-backend-php]
+ok: [accidents-ml-service]
+
+TASK [Read the operating system details] ***************************************
+ok: [accidents-backend-php]
+ok: [accidents-ml-service]
+ok: [accidents-frontend]
+
+TASK [Install the packages on Debian] ******************************************
+skipping: [accidents-frontend]
+ok: [accidents-ml-service]
+ok: [accidents-backend-php]
+
+TASK [Install the packages on Alpine] ******************************************
+skipping: [accidents-backend-php]
+skipping: [accidents-ml-service]
+ok: [accidents-frontend]
+
+TASK [Run each tool] ***********************************************************
+ok: [accidents-ml-service] => (item=htop --version)
+ok: [accidents-backend-php] => (item=htop --version)
+ok: [accidents-frontend] => (item=htop --version)
+ok: [accidents-ml-service] => (item=curl --version)
+ok: [accidents-backend-php] => (item=curl --version)
+ok: [accidents-frontend] => (item=curl --version)
+ok: [accidents-ml-service] => (item=netstat -tln)
+ok: [accidents-backend-php] => (item=netstat -tln)
+ok: [accidents-frontend] => (item=netstat -tln)
+
+TASK [Show the results] ********************************************************
+ok: [accidents-frontend] => {
+    "msg": "Alpine: htop 3.5.3-3.5.3; curl 8.23.0 (x86_64-; netstat works"
+}
+ok: [accidents-backend-php] => {
+    "msg": "Debian: htop 3.4.1; curl 8.14.1 (x86_64-; netstat works"
+}
+ok: [accidents-ml-service] => {
+    "msg": "Debian: htop 3.4.1; curl 8.14.1 (x86_64-; netstat works"
+}
+
+PLAY RECAP *********************************************************************
+accidents-backend-php      : ok=5    changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+accidents-frontend         : ok=5    changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+accidents-ml-service       : ok=5    changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+

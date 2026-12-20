@@ -1,0 +1,48 @@
+name: Backend CI (PHP)
+
+on:
+  push:
+    branches: [main, develop, 'feature/**']
+    paths: ['backend-php/**', '.github/workflows/backend-ci.yml']
+  pull_request:
+    paths: ['backend-php/**', '.github/workflows/backend-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend-php
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: curl, pdo_sqlite
+          tools: composer:v2
+          coverage: none
+      - name: Validate composer.json
+        run: composer validate --strict
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress
+      - name: Check syntax
+        run: composer lint
+      - name: Run PHPStan
+        run: composer analyse
+      - name: Run PHPUnit
+        run: composer test -- --log-junit test-results.xml
+      - name: Package the API without development dependencies
+        run: |
+          composer install --no-dev --classmap-authoritative --no-interaction --no-progress
+          tar -czf backend-php.tar.gz bin public src vendor composer.json composer.lock
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: backend-php-build
+          path: |
+            backend-php/backend-php.tar.gz
+            backend-php/test-results.xml

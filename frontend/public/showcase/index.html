@@ -373,23 +373,22 @@ footer p { margin: 0; max-width: 80ch; }
       <p class="lede">The Angular form is generated from the model's own input schema, so the 36 fields always match what the model expects.</p>
       <div class="flow">
         <div class="node"><b>Angular form</b><span>36 validated fields, shown at localhost:4200</span></div>
-        <div class="arr">via dev proxy</div>
-        <div class="node"><b>Flask API</b><span>/health and /predict, with schema checks and clear errors</span></div>
+        <div class="arr">/api</div>
+        <div class="node"><b>PHP API</b><span>Login, accident records and saved predictions, at localhost:8080</span></div>
         <div class="arr">predict</div>
-        <div class="node key"><b>Model bundle</b><span>Preprocessing and Random Forest in one file, 40 trees, 62.7 MB</span></div>
+        <div class="node key"><b>Flask model service</b><span>Preprocessing and Random Forest in one file, 40 trees, 62.7 MB</span></div>
       </div>
       <div class="flow">
         <div class="node"><b>git push</b><span>Source and model go to the main branch</span></div>
         <div class="arr">triggers</div>
-        <div class="node"><b>GitHub Actions</b><span>Backend structure test and Angular production build</span></div>
+        <div class="node"><b>GitHub Actions</b><span>Separate PHP and Angular checks, then an end-to-end test of all containers</span></div>
         <div class="arr">deploys</div>
         <div class="node"><b>GitHub Pages</b><span>The static form only. Predictions need the API running.</span></div>
       </div>
       <div class="cmds">
-        <div class="code"><small>Terminal 1 · API</small><pre>python backend\app.py</pre><button type="button" data-copy="python backend\app.py">Copy</button></div>
-        <div class="code"><small>Terminal 2 · Form</small><pre>cd frontend
-ng serve --open --proxy-config proxy.conf.json</pre><button type="button" data-copy="cd frontend&#10;ng serve --open --proxy-config proxy.conf.json">Copy</button></div>
-        <div class="code"><small>Tests</small><pre>python -m pytest -q</pre><button type="button" data-copy="python -m pytest -q">Copy</button></div>
+        <div class="code"><small>Start everything</small><pre>docker compose up -d --build</pre><button type="button" data-copy="docker compose up -d --build">Copy</button></div>
+        <div class="code"><small>Check the containers</small><pre>docker compose ps</pre><button type="button" data-copy="docker compose ps">Copy</button></div>
+        <div class="code"><small>Stop</small><pre>docker compose down</pre><button type="button" data-copy="docker compose down">Copy</button></div>
       </div>
     </div>
   </section>
@@ -400,11 +399,11 @@ ng serve --open --proxy-config proxy.conf.json</pre><button type="button" data-c
       <h2>Done, configured and still open</h2>
       <ul class="status">
         <li><span class="pill done">Done</span><div><b>Base paper approach implemented</b><span class="d">The benchmark configuration reaches 0.934 accuracy and 0.936 AUC-ROC. Comparison with the paper's published figures is still to be checked.</span></div></li>
-        <li><span class="pill done">Done</span><div><b>Backend</b><span class="d">Flask API with 5 automated tests passing locally and a successful /predict call.</span></div></li>
+        <li><span class="pill done">Done</span><div><b>Backend</b><span class="d">PHP API with login, records and saved predictions (13 tests), and a Flask model service (5 tests).</span></div></li>
         <li><span class="pill done">Done</span><div><b>Frontend</b><span class="d">Angular form with all 36 model inputs, built from the model's schema.</span></div></li>
         <li><span class="pill done">Done</span><div><b>Repository</b><span class="d">Source and the compact model bundle are on GitHub.</span></div></li>
         <li><span class="pill done">Done</span><div><b>Novelty experiments</b><span class="d">Ten runs across four models, with per-class recall, saved as a results file.</span></div></li>
-        <li><span class="pill conf">Configured</span><div><b>CI and Pages workflows</b><span class="d">Both workflows are in the repository. The Pages site serves the form only.</span></div></li>
+        <li><span class="pill conf">Configured</span><div><b>CI/CD workflows</b><span class="d">Backend, frontend and integration workflows are in the repository. The Pages site serves the form only.</span></div></li>
         <li><span class="pill prog">In progress</span><div><b>Literature review and citations</b><span class="d">Supporting references for the gap are being finalised.</span></div></li>
         <li><span class="pill plan">Planned</span><div><b>Repeat runs and feature importance</b><span class="d">Results come from one split and one seed. Repeating with several seeds will show how stable the gains are.</span></div></li>
       </ul>

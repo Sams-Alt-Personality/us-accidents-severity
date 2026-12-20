@@ -20,11 +20,26 @@
   @if (deployedStatic) {
     <aside class="notice" role="note">
       <strong>Static GitHub Pages demonstration.</strong>
-      Predictions need Flask and Angular running locally, so the button below is switched off here.
+      Login, records and predictions need the PHP API and model service, so they are switched off here.
     </aside>
+  } @else {
+    <app-account />
+    <nav class="views" aria-label="Sections">
+      <button type="button" [class.on]="view() === 'predict'" (click)="view.set('predict')">Predict</button>
+      <button type="button" [class.on]="view() === 'records'" (click)="view.set('records')">Accident records</button>
+      @if (api.user()) {
+        <button type="button" [class.on]="view() === 'history'" (click)="view.set('history')">My predictions</button>
+      }
+    </nav>
   }
 
-  <form (ngSubmit)="submit()" novalidate>
+  @if (view() === 'records') {
+    <app-records (useRecord)="useRecord($event)" />
+  } @else if (view() === 'history' && api.user()) {
+    <app-history />
+  } @else {
+
+  <form (ngSubmit)="submit()" novalidate aria-label="Accident details">
     <div class="tools">
       <span class="tools-label">Try an example</span>
       @for (ex of examples; track ex.label; let i = $index) {
@@ -32,6 +47,11 @@
       }
       <button type="button" class="chip ghost" (click)="clearForm()">Clear form</button>
     </div>
+
+    @if (source) {
+      <p class="context">Using record {{source.id}} ({{source.city}}, {{source.state}}), recorded as severity {{source.severity}}.
+        The model may have been trained on this record, so a match does not show how accurate it is.</p>
+    }
 
     @for (group of groups; track group.title) {
       <fieldset class="group">
@@ -53,16 +73,16 @@
                 </div>
               </div>
             } @else {
-              <label class="fld">
+              <label class="fld" [attr.for]="'f-' + field.name">
                 <span class="lab">{{labelOf(field)}}</span>
                 @if (field.kind === 'number') {
-                  <input type="number" step="any" [name]="field.name"
+                  <input type="number" step="any" [id]="'f-' + field.name" [name]="field.name"
                     [min]="field.min ?? null" [max]="field.max ?? null"
                     [ngModel]="values[field.name]"
                     (ngModelChange)="values[field.name] = $event; recalc()"
                     [required]="field.required" />
                 } @else {
-                  <select [name]="field.name" [ngModel]="values[field.name]"
+                  <select [id]="'f-' + field.name" [name]="field.name" [ngModel]="values[field.name]"
                     (ngModelChange)="values[field.name] = $event; recalc()"
                     [required]="field.required">
                     <option [ngValue]="null">Select a value</option>
@@ -81,7 +101,7 @@
 
     <div class="actions">
       <button type="submit" class="run" [disabled]="loading || deployedStatic">
-        {{loading ? 'Predicting...' : 'Run local prediction'}}
+        {{loading ? 'Predicting...' : 'Predict severity'}}
       </button>
     </div>
   </form>
@@ -120,8 +140,9 @@
       @if (sev === 2) {
         <p class="context">Severity 2 is the most common outcome: about nine in ten accidents in the training data.</p>
       }
-      <p class="fine">{{result.disclaimer}}</p>
+      <p class="fine">Saved as prediction {{result.id}}. {{result.disclaimer}}</p>
     </section>
+  }
   }
 </main>
 <div class="hazard" aria-hidden="true"></div>
