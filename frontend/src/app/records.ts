@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { KeyValuePipe } from '@angular/common';
+import { Subscription } from 'rxjs';
 import { AccidentRecord, ApiService, RecordPage, errorText } from './api.service';
 import { FEATURES } from './feature-schema';
 
@@ -71,6 +72,7 @@ import { FEATURES } from './feature-schema';
 })
 export class Records implements OnInit {
   private api = inject(ApiService);
+  private listRequest?: Subscription;
   readonly useRecord = output<AccidentRecord>();
   readonly states = FEATURES.find(f => f.name === 'State')?.options ?? [];
   readonly page = signal<RecordPage | null>(null);
@@ -84,7 +86,9 @@ export class Records implements OnInit {
   load(page: number) {
     this.error.set('');
     this.selected.set(null);
-    this.api.records(page, this.state, this.severity).subscribe({
+    // Cancel the previous request, so a slow reply cannot replace the newer list.
+    this.listRequest?.unsubscribe();
+    this.listRequest = this.api.records(page, this.state, this.severity).subscribe({
       next: data => this.page.set(data),
       error: error => this.error.set(errorText(error)),
     });
