@@ -89,3 +89,11 @@ test('the browser can call the PHP API directly through CORS', async ({ page }) 
   }, API);
   expect(result).toBe(401);
 });
+
+test('several users can log in at the same moment', async ({ request }) => {
+  const email = newEmail();
+  await request.post(`${API}/api/register`, { data: { name: 'Parallel', email, password } });
+  const responses = await Promise.all(Array.from({ length: 20 }, () =>
+    request.post(`${API}/api/login`, { data: { email, password } })));
+  expect(responses.map(response => response.status())).toEqual(Array(20).fill(200));
+});

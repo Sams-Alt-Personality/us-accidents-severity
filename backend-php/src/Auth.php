@@ -59,6 +59,8 @@ final class Auth
         $select = $this->pdo->prepare('SELECT * FROM users WHERE email = ?');
         $select->execute([strtolower(trim($this->text($input, 'email')))]);
         $user = $select->fetch();
+        // Ends the read lock. Otherwise SQLite refuses the session write when logins overlap.
+        $select->closeCursor();
         if ($user === false || !password_verify($this->text($input, 'password'), $user['password_hash'])) {
             throw new HttpError(401, 'Wrong email or password');
         }
