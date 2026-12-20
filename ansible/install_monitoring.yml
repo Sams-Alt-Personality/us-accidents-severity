@@ -1,0 +1,48 @@
+# Installs and checks the same diagnostic tools in every application container.
+# Packages last until a container is recreated, so run this again after each deployment.
+- name: Install monitoring tools in all containers
+  hosts: app_containers
+  gather_facts: false
+  vars:
+    monitoring_packages: [htop, curl, net-tools]
+
+  tasks:
+    # Ansible modules need the system Python, which these small images do not include.
+    - name: Install Python when it is missing
+      ansible.builtin.raw: |
+        test -x /usr/bin/python3 && exit 0
+        if command -v apk >/dev/null; then apk add --no-cache python3
+        else apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 python3-apt; fi
+        echo PYTHON_INSTALLED
+      register: python_setup
+      changed_when: "'PYTHON_INSTALLED' in python_setup.stdout"
+
+    - name: Read the operating system details
+      ansible.builtin.setup:
+        gather_subset: [min]
+
+    - name: Install the packages on Debian
+      ansible.builtin.apt:
+        name: "{{ monitoring_packages }}"
+        install_recommends: false
+        update_cache: true
+        cache_valid_time: 86400
+      when: ansible_facts['os_family'] == 'Debian'
+
+    - name: Install the packages on Alpine
+      community.general.apk:
+        name: "{{ monitoring_packages }}"
+      when: ansible_facts['os_family'] == 'Alpine'
+
+    - name: Run each tool
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - htop --version
+        - curl --version
+        - netstat -tln
+      register: checks
+      changed_when: false
+
+    - name: Show the results
+      ansible.builtin.debug:
+        msg: "{{ ansible_facts['distribution'] }}: {{ checks.results[0].stdout_lines[0] }}; {{ checks.results[1].stdout_lines[0] | truncate(20, true, '') }}; netstat works"
