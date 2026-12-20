@@ -552,7 +552,7 @@ An Ansible playbook installs \texttt{htop}, \texttt{curl}, and \texttt{net-tools
 
 \subsection{Verification and Reproducibility}
 
-Table~\ref{tab:checks} lists the checks that were run on a Windows~11 computer with Docker Desktop. All of them passed. The browser tests also found a fault that unit tests had missed: after logging out, the page showed the registration form instead of the login form. It was corrected, and the tests were run again. At rest, the model service used about 407~MB of memory, the PHP backend 23~MB, and the frontend 14~MB. These are single readings, not a performance study.
+Table~\ref{tab:checks} lists the checks that were run on a Windows~11 computer with Docker Desktop. All of them passed. The browser tests found three faults that the unit tests had missed. After logging out, the page showed the registration form instead of the login form. A slow reply could replace a newer, filtered list of records. Logins at the same moment could fail because of a database lock. All three were corrected, and the browser tests then passed five times in a row. At rest, the model service used about 407~MB of memory, the PHP backend 23~MB, and the frontend 14~MB. These are single readings, not a performance study.
 
 \begin{table}[!t]
 \caption{Software checks on the local system.}
@@ -566,9 +566,9 @@ Table~\ref{tab:checks} lists the checks that were run on a Windows~11 computer w
 \midrule
 PHPUnit & PHP backend & 13 of 13\\
 PHPStan (level 6) & PHP backend & No errors\\
-Vitest & Angular frontend & 5 of 5\\
+Vitest & Angular frontend & 6 of 6\\
 pytest & Model service & 5 of 5\\
-Playwright & All containers & 5 of 5\\
+Playwright & All containers & 6 of 6\\
 Ansible, second run & All containers & 0 changes\\
 \bottomrule
 \end{tabularx}
