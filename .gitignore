@@ -12,13 +12,26 @@ frontend/.angular/
 # Secrets, data, archives
 .env
 .env.*
+!.env.example
 kaggle.json
 *.zip
 *.csv
-!data/sample_inputs.csv
+!dataset/*.csv
+!backend-php/tests/records.csv
 !docs/model_results_deployable.csv
 
 # OS / logs
 .DS_Store
 Thumbs.db
 *.log
+
+# PHP
+backend-php/vendor/
+backend-php/.phpunit.cache/
+
+# Test output
+frontend/test-results/
+frontend/playwright-report/
+
+# AWS keys
+*.pem
