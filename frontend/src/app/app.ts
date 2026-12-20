@@ -1,8 +1,10 @@
-import { ChangeDetectorRef, Component, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectorRef, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FEATURES, Feature } from './feature-schema';
-import { PredictionService, PredictionResponse } from './prediction.service';
+import { Account } from './account';
+import { AccidentRecord, ApiService, Features, PredictionResponse, errorText } from './api.service';
+import { History } from './history';
+import { Records } from './records';
 
 interface Group { title: string; hint: string; names: string[]; fields: Feature[]; }
 
@@ -67,8 +69,7 @@ const EXAMPLES: Example[] = [
 
 @Component({
   selector: 'app-root',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule, Account, Records, History],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -82,16 +83,21 @@ export class App {
     3: 'Longer delay',
     4: 'Greatest impact on traffic',
   };
-  readonly deployedStatic = !['localhost', '127.0.0.1']
-    .includes(window.location.hostname);
+  // GitHub Pages only hosts the page, so there is no API behind it.
+  readonly deployedStatic = window.location.hostname.endsWith('.github.io');
+  readonly view = signal<'predict' | 'records' | 'history'>('predict');
   values: Record<string, string | number | null> = {};
   loading = false;
   error = '';
   result: PredictionResponse | null = null;
-  private api = inject(PredictionService);
+  source: AccidentRecord | null = null;
+  readonly api = inject(ApiService);
   private cdr = inject(ChangeDetectorRef);
 
-  constructor() { this.resetValues(); }
+  constructor() {
+    this.resetValues();
+    if (!this.deployedStatic) this.api.restoreSession();
+  }
 
   private buildGroups(): Group[] {
     const used = new Set<string>();
@@ -152,8 +158,7 @@ export class App {
 
   loadExample(index: number) {
     const example = EXAMPLES[index];
-    this.error = ''; this.result = null;
-    this.resetValues();
+    this.clearForm();
     for (const field of this.fields) {
       const wanted = example.values[field.name];
       if (wanted === undefined) continue;
@@ -171,7 +176,15 @@ export class App {
     this.recalc();
   }
 
-  clearForm() { this.error = ''; this.result = null; this.resetValues(); }
+  clearForm() { this.error = ''; this.result = null; this.source = null; this.resetValues(); }
+
+  /** Copies a dataset record into the form. */
+  useRecord(record: AccidentRecord) {
+    this.clearForm();
+    for (const field of this.fields) this.values[field.name] = record.features[field.name] ?? null;
+    this.source = record;
+    this.view.set('predict');
+  }
 
   get sev(): number { return Number(this.result?.prediction); }
   get probs(): { sev: number; p: number }[] {
@@ -182,10 +195,14 @@ export class App {
   submit() {
     this.error = ''; this.result = null;
     if (this.deployedStatic) {
-      this.error = 'Static GitHub Pages demo: start Angular + Flask locally for predictions.';
+      this.error = 'This GitHub Pages demo has no API. Run the full stack for predictions.';
       return;
     }
-    const payload: Record<string, string | number> = {};
+    if (!this.api.user()) {
+      this.error = 'Log in at the top of the page to run a prediction.';
+      return;
+    }
+    const payload: Features = {};
     for (const field of this.fields) {
       const value = this.values[field.name];
       if (value === null || value === '') {
@@ -210,8 +227,7 @@ export class App {
       // Without zone.js, Angular must be told to redraw after an API response.
       next: result => { this.result = result; this.loading = false; this.cdr.markForCheck(); },
       error: err => {
-        this.error = `API error ${err.status || ''}: ` +
-          (err.error?.error || err.message || 'Check Flask terminal');
+        this.error = errorText(err);
         this.loading = false;
         this.cdr.markForCheck();
       },
