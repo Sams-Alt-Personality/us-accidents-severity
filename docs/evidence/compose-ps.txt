@@ -1,0 +1,4 @@
+NAME                    IMAGE                                                                     COMMAND                  SERVICE       CREATED         STATUS                   PORTS
+accidents-backend-php   sha256:d1678b06d61e9b47de8b4e9551557f4dd062ffe6b210d810980731d972c1eee6   "app-entrypoint apac…"   backend-php   6 minutes ago   Up 6 minutes (healthy)   0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
+accidents-frontend      accidents-frontend:v1.0.0                                                 "/docker-entrypoint.…"   frontend      4 minutes ago   Up 4 minutes (healthy)   0.0.0.0:4200->80/tcp, [::]:4200->80/tcp
+accidents-ml-service    sha256:2c2ab704fdf1e84ee4c061768b8515d2237b5bdb8d1d6d59e328fda5e714d689   "gunicorn --bind 0.0…"   ml-service    7 minutes ago   Up 6 minutes (healthy)   5000/tcp

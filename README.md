@@ -1,72 +1,164 @@
 # US Accidents Severity Prediction
 
-A research and teaching prototype that predicts how much a US road accident affects traffic, from severity 1 (least) to 4 (greatest). An Angular page sends 36 inputs to a Flask API, which returns a Random Forest prediction. Do not use it for real safety decisions.
+A research prototype that predicts how much a US road accident affects traffic, from severity 1 (least) to 4 (greatest). It combines an Angular page, a PHP API and a Python model service, with Docker, GitHub Actions, AWS EC2 scripts and Ansible. Do not use it for real safety decisions.
 
-## Architecture
+## 1. Research contribution and dataset
 
-| Part | Technology | Port |
+**Title:** Traffic Accident Severity Prediction Using Temporal Features and SMOTE
+
+**Problem:** About 92% of the accidents studied are severity 2, so a model can have high accuracy and still miss the other classes. Some recorded values, such as duration, are also only known after an accident.
+
+**Baseline paper:** J. Tang, Y. Huang, D. Liu, L. Xiong, and R. Bu, "Research on traffic accident severity level prediction model based on improved machine learning," *Systems*, vol. 13, no. 1, art. 31, 2025, doi: [10.3390/systems13010031](https://doi.org/10.3390/systems13010031).
+
+**Contribution:** Six features derived from the accident start time, tested with and without SMOTE in a controlled comparison. Duration and distance are excluded, and results are reported for each severity level. The baseline method was not reproduced, so this project does not claim to outperform it.
+
+**Dataset:** [US Accidents, March 2023](https://www.kaggle.com/datasets/sobhanmoosavi/us-accidents). The experiments use 277,506 cleaned records from 2022 and 2023, split 80:20. [`dataset/`](dataset/README.md) has a 2,000-record sample, the data dictionary and the preparation script.
+
+**Random Forest results on the 55,502 test records:**
+
+| Temporal features | SMOTE | Accuracy | Macro F1 | AUC | Recall, severity 1 / 2 / 3 / 4 |
+|---|---|---|---|---|---|
+| No | No | 0.919 | 0.266 | 0.815 | 0.044 / 1.000 / 0.003 / 0.009 |
+| Yes | No | 0.922 | 0.323 | 0.849 | 0.182 / 0.999 / 0.008 / 0.015 |
+| No | Yes | 0.852 | 0.402 | 0.795 | 0.429 / 0.903 / 0.229 / 0.203 |
+| **Yes** | **Yes** | **0.906** | **0.421** | **0.837** | **0.568 / 0.968 / 0.108 / 0.071** |
+
+The last row is the selected model. It has the best macro F1, but it finds only 7% of severity 4 accidents. The app uses 40 of its 100 trees to stay under GitHub's file size limit (macro F1 0.420). Results for XGBoost, Decision Tree and MLP are in [`docs/model_results_deployable.csv`](docs/model_results_deployable.csv).
+
+## 2. Architecture
+
+```mermaid
+flowchart LR
+    browser[Web browser]
+    subgraph net[Docker network: accidents-net]
+        frontend[frontend<br>nginx + Angular]
+        api[backend-php<br>PHP 8.4 API]
+        ml[ml-service<br>Flask + Random Forest]
+        db[(SQLite)]
+    end
+    browser -->|port 4200| frontend
+    frontend -->|/api| api
+    browser -.->|port 8080, CORS| api
+    api -->|JSON| ml
+    api --- db
+```
+
+The browser loads the Angular page from nginx, which passes `/api` requests to the PHP API. The API handles accounts, accident records and saved predictions. It sends prediction requests to the model service, which has no public port. Other websites can call the API directly only if their address is in `CORS_ALLOWED_ORIGINS`.
+
+| Request | Purpose | Login |
 |---|---|---|
-| Frontend | Angular 22 | 4200 |
-| Backend | Flask, scikit-learn | 5000 |
+| `GET /api/health` | State of the API and the model service | No |
+| `POST /api/register`, `POST /api/login` | Create an account or log in; returns a token | No |
+| `GET /api/me`, `POST /api/logout` | Current user, log out | Yes |
+| `GET /api/records?state=TX&severity=3&page=1` | List accident records | No |
+| `GET /api/records/{id}` | One record with its 36 model inputs | No |
+| `POST /api/predict` | Predict severity and save the result | Yes |
+| `GET /api/predictions`, `GET /api/predictions/{id}` | Your saved predictions | Yes |
 
-The browser sends `POST /api/predict` to the Angular development server. Its proxy removes `/api` and forwards the request to Flask's `/predict` route.
+| Folder | Contents |
+|---|---|
+| `backend-php/` | PHP API, PHPStan settings and PHPUnit tests |
+| `ml-service/` | Model service, trained model and tests |
+| `frontend/` | Angular app, unit tests and Playwright E2E tests |
+| `dataset/` | Dataset sample, data dictionary and preparation script |
+| `ansible/` | Inventory and monitoring playbook |
+| `deploy/` | AWS EC2 scripts and guide |
+| `paper/` | LaTeX source, figures and PDF |
+| `notebooks/` | Experiment notebook |
 
-- Local run: `proxy.conf.json` forwards requests to `127.0.0.1:5000`
-- Docker Compose: `proxy.docker.json` forwards requests to `backend:5000`
+## 3. Run it
 
-Because the browser only calls the Angular server, this setup does not need CORS.
+### Docker Compose
 
-## Run with Docker Compose
-
-Start Docker Desktop, then run this from the project root:
+Start Docker, then run this from the project root:
 
 ```
-docker compose up --build -d --wait
+docker compose up -d --build
 docker compose ps
 ```
 
-Open http://localhost:4200, choose an example and select **Run local prediction**. To stop the containers:
+Open http://localhost:4200, create an account, open a record or choose an example, and select **Predict severity**. The API is at http://localhost:8080/api/health.
+
+The defaults work without a `.env` file. To change ports, allowed addresses or other settings, copy `.env.example` to `.env` and edit it.
+
+`docker compose down` stops the containers and keeps the database. Adding `-v` also deletes the database.
+
+### Frontend development
+
+With the containers running, stop the frontend container and start the Angular server, which forwards `/api` to port 8080:
 
 ```
-docker compose down
-```
-
-## Run without Docker (PowerShell)
-
-Docker and CI use Python 3.11. Angular needs Node.js 22.22.3+ (22.x), 24.15+ (24.x) or 26+. Ports 4200 and 5000 must be free, so stop the containers first.
-
-Terminal 1, from the project root:
-
-```
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-.\.venv\Scripts\python.exe backend\app.py
-```
-
-Terminal 2, from the project root:
-
-```
+docker compose stop frontend
 cd frontend
 npm ci
 npm start
 ```
 
-## Run the backend tests
-
-After completing the Terminal 1 setup, run this from the project root:
+### Tests
 
 ```
-.\.venv\Scripts\python.exe -m pytest -q
+cd backend-php    # needs PHP 8.4 and Composer
+composer install
+composer lint
+composer analyse
+composer test
 ```
 
-## CI and GitHub Pages
+```
+cd frontend       # needs Node.js 24
+npm ci
+npm run lint
+npm test
+npx playwright install chromium
+npm run e2e       # needs the running containers
+```
 
-`.github/workflows/ci.yml` runs on pushes to `main`, pull requests to `main` and manual runs. It:
+```
+cd ml-service     # needs Python 3.11
+pip install -r requirements.txt
+python -m pytest -q
+```
 
-1. Runs the backend tests.
-2. Builds the Angular app.
-3. Builds both Docker images, starts them, and checks that a prediction request through the frontend succeeds.
+## 4. CI/CD
 
-It does not publish the images, deploy the API or measure model accuracy. Both containers use development servers and are not set up for production.
+| Workflow | Runs when | Checks |
+|---|---|---|
+| [`backend-ci.yml`](.github/workflows/backend-ci.yml) | `backend-php/` changes | Composer, PHP syntax, PHPStan, PHPUnit, build archive |
+| [`frontend-ci.yml`](.github/workflows/frontend-ci.yml) | `frontend/` changes | ESLint, TypeScript, unit tests, production build |
+| [`integration-e2e.yml`](.github/workflows/integration-e2e.yml) | Every push to `main`, `develop` or `feature/*`, and every pull request | Model tests, all containers with Docker Compose, Playwright E2E, Ansible run twice |
 
-`.github/workflows/pages.yml` publishes the frontend to [GitHub Pages](https://sams-alt-personality.github.io/us-accidents-severity/) on pushes to `main` and on manual runs. GitHub Pages cannot run Flask, so predictions are turned off there.
+The backend and frontend workflows are separate, so one can fail without affecting the other. The deployment jobs are part of `integration-e2e.yml` and start only if every test in it passes. [GitHub Pages](https://sams-alt-personality.github.io/us-accidents-severity/) gets the static page only, so login and predictions are turned off there.
+
+<!-- CI_EVIDENCE -->
+
+Branches: `main` holds released versions, `develop` collects finished work, and `feature/*` is for changes in progress.
+
+### App screenshots
+
+| Records | Prediction |
+|---|---|
+| ![Accident records page](docs/evidence/ui-records.png) | ![Prediction result](docs/evidence/ui-prediction.png) |
+
+Container status: [`compose-ps.txt`](docs/evidence/compose-ps.txt)
+
+## 5. AWS EC2 and Ansible
+
+**EC2:** Not deployed yet. [`deploy/README.md`](deploy/README.md) has the instance settings, security group rules and commands.
+
+**Ansible:** [`install_monitoring.yml`](ansible/install_monitoring.yml) installs and checks `htop`, `curl` and `net-tools` in all three containers. With the containers running, use PowerShell from the project root:
+
+```powershell
+docker build -t accidents-ansible ansible
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "${PWD}/ansible:/ansible:ro" accidents-ansible ansible-playbook install_monitoring.yml
+```
+
+Output: [first run](docs/evidence/ansible-run-1.txt), [second run](docs/evidence/ansible-run-2.txt). The second run reports `changed=0`, so the playbook is idempotent. The tools are lost when a container is recreated, so run the playbook again after each deployment.
+
+## 6. Paper
+
+- PDF: [`paper/Journal_Manuscript.pdf`](paper/Journal_Manuscript.pdf)
+- Source: [`paper/main.tex`](paper/main.tex), [`paper/references.bib`](paper/references.bib) and `paper/figures/`
+
+The paper uses the IEEE journal template (IEEEtran). It is a draft and has not been submitted or published.
+
+> S. Ayyaz, "Traffic accident severity prediction using temporal features and SMOTE," unpublished manuscript, Air University, Islamabad, Pakistan, 2026.
