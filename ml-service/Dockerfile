@@ -6,12 +6,9 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Flask loads the trained model when it starts, so the image needs both
+# The trained model is loaded when the service starts
 COPY models/ models/
 COPY app.py .
 
-# Accept requests from outside the container
-ENV FLASK_HOST=0.0.0.0
-
 EXPOSE 5000
-CMD ["python", "app.py"]
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "4", "app:app"]

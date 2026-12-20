@@ -6,7 +6,7 @@ import pandas as pd
 from flask import Flask, jsonify, request
 
 BASE = Path(__file__).resolve().parent
-BUNDLE = joblib.load(BASE / "models/model_bundle.joblib")
+BUNDLE = joblib.load(BASE / os.environ.get("MODEL_PATH", "models/model_bundle.joblib"))
 MODEL = BUNDLE["pipeline"]
 FEATURES = BUNDLE["features"]
 TASK = BUNDLE.get("task", "classification")
@@ -47,5 +47,5 @@ def predict():
 
 
 if __name__ == "__main__":
-    # Local runs stay on 127.0.0.1; the Docker image sets FLASK_HOST=0.0.0.0.
+    # Local runs stay on 127.0.0.1; Docker uses gunicorn instead.
     app.run(host=os.environ.get("FLASK_HOST", "127.0.0.1"), port=5000, debug=False)
