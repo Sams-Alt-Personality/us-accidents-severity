@@ -1,0 +1,630 @@
+% =====================================================================
+% DRAFT in IEEE format (IEEEtran class, normally included with Overleaf).
+% Paste this whole file into your IEEE project, replacing everything there.
+% Also upload references.bib and the figures folder (draw.io diagrams exported to PDF).
+% Compiler: pdfLaTeX.
+%
+% For IEEE CONFERENCE format, change "journal" to "conference" below.
+% The author block changes automatically.
+% =====================================================================
+\documentclass[journal]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\graphicspath{{figures/}}
+\usepackage{url}
+\usetikzlibrary{arrows.meta,positioning}
+
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+\setlength{\emergencystretch}{1.5em}
+
+
+\begin{document}
+
+\title{Traffic Accident Severity Prediction Using Temporal Features and SMOTE}
+
+\ifCLASSOPTIONconference
+\author{\IEEEauthorblockN{Sameen Ayyaz}
+\IEEEauthorblockA{Department of Creative Technologies\\
+Faculty of Computing and Artificial Intelligence\\
+Air University, Islamabad, Pakistan}}
+\else
+\author{Sameen~Ayyaz%
+\thanks{S. Ayyaz is with the Department of Creative Technologies, Faculty of Computing and Artificial Intelligence, Air University, Islamabad, Pakistan.}}
+\fi
+
+\maketitle
+
+\begin{abstract}
+Accuracy can be misleading in traffic accident severity prediction when one class dominates, and some recorded inputs are only known after an accident. This study examines how temporal features and the Synthetic Minority Over-sampling Technique (SMOTE) affect four-class prediction when duration and distance are excluded. A 2022--2023 sample of the US Accidents dataset was cleaned to 277,506 records and split 80:20. Preprocessing was fitted to the training data only, and SMOTE was applied only to that data. Adding six temporal features increased the Random Forest macro F1-score from 0.266 to 0.323 without SMOTE and from 0.402 to 0.421 with SMOTE, the highest among ten main configurations covering four models. With SMOTE, however, temporal features reduced Severity 3 and 4 recall; Severity 4 recall was only 0.071. Always predicting Severity 2 gave higher accuracy (0.919) than the selected configuration (0.906), but a macro F1-score of only 0.239. Adding duration, distance, and city together increased the macro F1-score to 0.579, but this cannot be attributed to post-accident information alone. These single-split, single-seed results show the need to report per-class results and input availability.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Class imbalance, information leakage, machine learning, Random Forest, reproducibility, SMOTE, temporal features, traffic accident severity prediction.
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+\ifCLASSOPTIONconference
+Road
+\else
+\IEEEPARstart{R}{oad}
+\fi
+traffic accidents cause serious harm worldwide. Obasi and Benson~\cite{obasi2023} cite estimates of 1.35 million deaths and 20--50 million non-fatal injuries each year. Predicting accident severity may help researchers study the conditions linked to more serious outcomes, and machine learning can model relationships among location, weather, road, and time variables.
+
+The US Accidents dataset~\cite{moosavi2019dataset,moosavi2019risk} is widely used for this task. Its four-level severity label describes an accident's effect on traffic, from 1 (least) to 4 (greatest); it does not measure injury severity. Variables recorded as an accident develops, such as its duration or the length of road affected, may therefore be closely related to the label. They may also be unavailable when a prediction is needed. Class imbalance is another challenge: about 92\% of the accidents used in this study are Severity 2. A model that always predicts Severity 2 would have high accuracy without identifying any other class.
+
+The base paper for this study, by Tang \textit{et al.}~\cite{tang2025}, uses US accident data from January 2016 to January 2022. It groups the inputs into accident-related, weather-related, and road- and environment-related variables. The largest of three severity levels is under-sampled, and the other two are over-sampled with replacement. A Multi-Layer Perceptron (MLP) makes a first prediction, which becomes an additional input for Decision Tree, XGBoost, and Random Forest models. The MLP and Random Forest combination performed best, with a reported accuracy of 94\%. The paper reports results for mild, moderate, and severe accidents, as well as receiver operating characteristic (ROC) and precision--recall curves.
+
+Other studies have used different methods and inputs. Alotaibi~\cite{alotaibi2025} compared Random Forest, AdaBoost, Support Vector Machine (SVM), and K-Nearest Neighbors (KNN) models on US accident data. Random Forest performed best, with a reported accuracy of 0.96 before the Synthetic Minority Over-sampling Technique (SMOTE) and 0.95 after it. Start time, end time, and distance were among the influential inputs. Bellec \textit{et al.}~\cite{bellec2026} trained XGBoost with class weighting on 500,000 US accidents and found that time of day was among the strongest predictors. In their analysis of month, hour, and weekday, severity peaked in summer and around 7--8 PM, while weekday variation was minimal. Wang \textit{et al.}~\cite{wang2024} included spatiotemporal characteristics in a Random Forest study of crashes on US interstate highways. Outside the United States, Obasi and Benson~\cite{obasi2023} compared four models on more than two million UK records for a two-class task. They created five time-related features: day of week, time period, month, hour, and holiday. Daytime was among the influential variables in their analysis. Srivastava \textit{et al.}~\cite{srivastava2024} used causal machine learning and SMOTE on data from Ethiopia and the UK. In the UK data, they reported high average treatment effects for the accident date (0.9749), time of accident (0.9729), and day of week (0.9641). These studies show that neither time-related information nor SMOTE is new in this field.
+
+The variables listed by Tang \textit{et al.}~\cite{tang2025} include sunrise/sunset and twilight, which contain some information about time. They do not include separate hour, day-of-week, month, season, weekend, or rush-hour features. The listed variables do include distance, which may not be known at an early stage. Tang \textit{et al.} also identify traffic-flow changes between rush-hour and off-peak periods as a topic for future work. These points motivate the main research question: how do features derived from the accident start time affect four-class severity prediction, with and without SMOTE, when duration and distance are excluded? This study does not reproduce the combined MLP approach used by Tang \textit{et al.} or claim to outperform it. It also does not claim to be the first to use temporal features or SMOTE. Its focus is a controlled comparison of their separate and combined effects.
+
+The main contributions are as follows:
+\begin{itemize}
+\item Six features derived from the accident start time, used in a 36-feature set that excludes duration and distance;
+\item A controlled $2 \times 2$ Random Forest ablation of temporal features and SMOTE, with preprocessing fitted to the training data only, SMOTE applied only to that data, and a test set that keeps the original class distribution of the cleaned data;
+\item A comparison of four models using accuracy, macro-averaged metrics, and recall for all four severity levels, including cases where performance decreases;
+\item An additional experiment that adds duration, distance, and city, with an explanation of what it can and cannot show;
+\item A three-service web prototype with container images, automated tests, and configuration management, described so that others can rebuild it.
+\end{itemize}
+
+The rest of this paper is organized as follows. Section~\ref{sec:methods} describes the methods, Section~\ref{sec:data} describes the data and preprocessing, and Section~\ref{sec:process} explains the prediction process. Section~\ref{sec:results} presents the results, Section~\ref{sec:deployment} describes the software system and how to reproduce it, and Section~\ref{sec:conclusions} discusses the findings, limitations, conclusions, and future work.
+
+\section{Experimental Principles and Methods}
+\label{sec:methods}
+
+Fig.~\ref{fig:method} summarizes the methodology. All four models used the same training and test records.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.66\textwidth]{fig_method}
+\caption{Methodology. Preprocessing is fitted to the training data only, and SMOTE is applied only to the training data when it is used. The test set keeps its original class distribution.}
+\label{fig:method}
+\end{figure*}
+
+\subsection{Sampling Technique}
+
+SMOTE creates synthetic minority-class examples by interpolating between neighboring examples~\cite{chawla2002}. For a minority-class example $x_i$ and one of its nearest neighbors from the same class, $x_j$, a new example is created as follows:
+\begin{equation}
+x_{\mathrm{new}} = x_i + \lambda\,(x_j - x_i), \qquad 0 \leq \lambda \leq 1,
+\end{equation}
+where $\lambda$ is chosen at random. SMOTE was implemented with imbalanced-learn~\cite{lemaitre2017} using its default settings and a random seed of 42. Unlike over-sampling with replacement, which Tang \textit{et al.}~\cite{tang2025} used, SMOTE creates new examples instead of repeating existing ones. Standard SMOTE also interpolates encoded categorical and binary values, which can create values that do not represent real categories. Section~\ref{sec:limitations} discusses this limitation.
+
+\subsection{MLP}
+
+An MLP is a neural network that learns nonlinear relationships through one or more hidden layers. The model used here had two hidden layers, with 64 and 32 units. Unlike in Tang \textit{et al.}~\cite{tang2025}, the MLP was evaluated as a separate model. Its predictions were not used as inputs to the other models. The MLP, Decision Tree, and Random Forest models were implemented with scikit-learn~\cite{pedregosa2011}.
+
+\subsection{Decision Tree}
+
+A Decision Tree repeatedly divides the training data using feature values. Each path from the root to a leaf represents a set of decision rules. Very deep trees can overfit the training data, so the maximum depth was set to 15.
+
+\subsection{XGBoost}
+
+XGBoost builds decision trees in sequence, with each new tree helping to reduce the remaining error~\cite{chen2016}. Regularization helps control model complexity. This study used 100 trees, a maximum depth of 6, and a learning rate of 0.1. Tang \textit{et al.}~\cite{tang2025} report the same three values for XGBoost.
+
+\subsection{Random Forest}
+
+Random Forest combines many decision trees that are trained with random variation in the records and features~\cite{breiman2001}. In the scikit-learn implementation, the class probabilities from all $T$ trees are averaged:
+\begin{equation}
+\hat{y}(x) = \underset{k}{\arg\max}\;\frac{1}{T}\sum_{t=1}^{T} p_t(k \mid x),
+\end{equation}
+where $p_t(k \mid x)$ is the probability of Severity $k$ from tree $t$. The minimum number of samples per leaf was set to 5, and maximum depth was not limited. Tang \textit{et al.}~\cite{tang2025} report using 100 trees with a maximum depth of 6, so the Random Forest settings differ.
+
+\subsection{Evaluation Indicators}
+
+Accuracy, macro-averaged precision, recall, and F1-score, weighted F1-score, and macro-averaged one-vs-rest area under the receiver operating characteristic curve (AUC) were calculated. Recall was also reported for each class. The tables focus on accuracy, macro recall, macro F1-score, AUC, and per-class recall. Macro F1-score gives all four classes equal weight:
+\begin{equation}
+F1_{\mathrm{macro}} = \frac{1}{4}\sum_{k=1}^{4}\frac{2P_kR_k}{P_k+R_k},
+\end{equation}
+where $P_k$ and $R_k$ are the precision and recall for Severity $k$. A class F1-score is set to zero when its precision and recall are both zero. A baseline that always predicts Severity 2 was also calculated. On this test set, it has an accuracy of 0.919, a macro recall of 0.250, and a macro F1-score of 0.239.
+
+\section{Data and Preprocessing}
+\label{sec:data}
+
+\subsection{Data Source and Description}
+
+The study used the March 2023 version of the US Accidents dataset~\cite{moosavi2019dataset,moosavi2019risk}. Keeping records that started in 2022 or 2023 left 2,009,085 accidents. A stratified random sample of 300,000 records was then drawn with a random seed of 42. Table~\ref{tab:data} shows the data preparation steps, and Table~\ref{tab:classes} shows the final class distribution. Tang \textit{et al.}~\cite{tang2025} used records from January 2016 to January 2022 and three severity levels. The records, time period, and classes therefore differ between the two studies.
+
+\begin{table}[!t]
+\caption{Data preparation steps.}
+\label{tab:data}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{3.7cm}CC@{}}
+\toprule
+\textbf{Step} & \textbf{Records Removed} & \textbf{Records Remaining}\\
+\midrule
+Accidents that started in 2022--2023 & -- & 2,009,085\\
+Stratified sample & -- & 300,000\\
+Remove records with missing values & 20,657 & 279,343\\
+Remove durations longer than 1440 min & 1837 & 277,506\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!t]
+\caption{Class distribution after cleaning and splitting the data.}
+\label{tab:classes}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{CCCC}
+\toprule
+\textbf{Severity} & \textbf{Training Records} & \textbf{Test Records} & \textbf{Share of Test Set (\%)}\\
+\midrule
+1 & 4272 & 1068 & 1.92\\
+2 & 203,939 & 50,986 & 91.86\\
+3 & 8640 & 2160 & 3.89\\
+4 & 5153 & 1288 & 2.32\\
+\midrule
+Total & 222,004 & 55,502 & 100.00\\
+\bottomrule
+\end{tabularx}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize Percentages may not sum to 100 because of rounding.}
+\end{table}
+
+\subsection{Data Preprocessing}
+
+The following steps were used to prepare the data:
+\begin{itemize}
+\item \textbf{Data cleaning:} End latitude and longitude were removed. Records with missing values in any remaining loaded column were then removed. Records lasting more than 1440 min were treated as invalid. Duration was used for this filter, but was not a model input in the main experiments.
+\item \textbf{Feature selection:} Street, ZIP code, airport code, county, city, distance, duration, and year were excluded from the main feature set. City was excluded because of its many categories. Year was excluded because the sample covers only 2022--2023.
+\item \textbf{Data split:} The data were divided into 80\% for training and 20\% for testing, stratified by severity, with a random seed of 42.
+\item \textbf{Encoding and scaling:} Nine categorical features were ordinal-encoded, with a separate value for unseen categories. Twelve numerical features were standardized. Fifteen binary features were not transformed. Both the encoder and scaler were fitted to the training data only.
+\end{itemize}
+
+Table~\ref{tab:features} lists the 36 inputs, and Fig.~\ref{fig:features} shows how they are grouped: 30 base features and six temporal features. The weather and light features were taken from the accident records. An early prediction system would need to obtain equivalent values when making a prediction.
+
+\begin{table}[!t]
+\caption{Features used in the main experiments.}
+\label{tab:features}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{1.3cm}c>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Group} & \textbf{Number} & \textbf{Features}\\
+\midrule
+Location & 4 & Start latitude, start longitude, state, time zone\\
+Weather & 9 & Temperature, wind chill, humidity, pressure, visibility, wind direction, wind speed, precipitation, weather condition\\
+Road & 13 & Amenity, bump, crossing, give way, junction, no exit, railway, roundabout, station, stop, traffic calming, traffic signal, turning loop\\
+Light & 4 & Sunrise/sunset, and civil, nautical, and astronomical twilight\\
+Temporal & 6 & Month, hour, day of week, weekend, season, rush hour\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.7\textwidth]{fig_features}
+\caption{Feature groups. The main experiments use the 30 base features, with or without the six temporal features. An additional experiment adds duration, distance, and city to the selected configuration.}
+\label{fig:features}
+\end{figure*}
+
+\subsection{Temporal Feature Engineering}
+
+All six temporal features were derived from the accident start time. Month, hour, and day of week were extracted directly. Saturday and Sunday were marked as weekends. Rush hour was defined as a weekday with an hour value of 7, 8, 9, 16, 17, or 18. Season was defined as winter (December--February), spring (March--May), summer (June--August), or fall (September--November). End time was not used to create these features. The light features were included in every configuration and also contain some time-related information. The ablation therefore measures the effect of adding the six engineered features, not the effect of all time-related information.
+
+\section{Prediction Process}
+\label{sec:process}
+
+Table~\ref{tab:parameters} lists the main model settings. No systematic hyperparameter search was performed.
+
+\begin{table}[!t]
+\caption{Main model settings.}
+\label{tab:parameters}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Model} & \textbf{Settings}\\
+\midrule
+Random Forest & 100 trees; minimum samples per leaf = 5\\
+XGBoost & 100 trees; maximum depth = 6; learning rate = 0.1\\
+Decision Tree & Maximum depth = 15\\
+MLP & Hidden layers of 64 and 32 units; up to 300 iterations; early stopping after 15 iterations without improvement\\
+\bottomrule
+\end{tabularx}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize All models used a random seed of 42.}
+\end{table}
+
+In the experiments with SMOTE, it was applied after preprocessing and only to the training data. Each class was increased to 203,939 records, giving 815,756 training records in total. The test set was not resampled.
+
+\subsection{Temporal Feature and SMOTE Ablation}
+
+Four Random Forest configurations were compared: without temporal features or SMOTE, with SMOTE only, with temporal features only, and with both. All other settings stayed the same. This allowed the effect of temporal features to be compared with and without SMOTE.
+
+\subsection{Prediction with Multiple Models}
+
+Random Forest, XGBoost, Decision Tree, and MLP models were trained with temporal features, each with and without SMOTE. Two of the Random Forest configurations were also part of the ablation, giving ten main configurations in total. The selected configuration had the highest macro F1-score among these ten. Because configurations were compared using the test set, its score may be optimistic.
+
+\subsection{Prediction with Additional Features}
+
+Duration, distance, and city were added to the Random Forest configuration with temporal features and SMOTE. This experiment was not considered when selecting the model for the prototype.
+
+Earlier exploratory runs used a different version of the pipeline. It included duration, distance, city, and year as inputs, and fitted the encoders and scaler before the data were split. Those results are not reported here.
+
+\section{Prediction Results and Analysis}
+\label{sec:results}
+
+\subsection{Comparison of Overall Results}
+
+Table~\ref{tab:main} shows the results for the ten main configurations. All results are from the same 55,502 test records, using one data split and one random seed.
+
+\begin{table*}[!t]
+\caption{Results for the ten main configurations.}
+\label{tab:main}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{lccCCCCCCCC}
+\toprule
+\textbf{Model} & \textbf{Temporal} & \textbf{SMOTE} & \textbf{Accuracy} & \textbf{Macro Recall} & \textbf{Macro F1} & \textbf{AUC} & \textbf{Recall S1} & \textbf{Recall S2} & \textbf{Recall S3} & \textbf{Recall S4}\\
+\midrule
+Random Forest & No & No & 0.9194 & 0.2637 & 0.2659 & 0.8146 & 0.0440 & 0.9996 & 0.0028 & 0.0085\\
+Random Forest & No & Yes & 0.8515 & 0.4411 & 0.4022 & 0.7954 & 0.4288 & 0.9031 & 0.2292 & 0.2034\\
+Random Forest & Yes & No & 0.9216 & 0.3007 & 0.3234 & 0.8492 & 0.1816 & 0.9987 & 0.0079 & 0.0148\\
+Random Forest & Yes & Yes & 0.9057 & 0.4287 & \textbf{0.4205} & 0.8366 & 0.5684 & 0.9676 & 0.1083 & 0.0707\\
+\midrule
+XGBoost & Yes & No & \textbf{0.9219} & 0.3145 & 0.3387 & \textbf{0.8542} & 0.2369 & 0.9978 & 0.0125 & 0.0109\\
+XGBoost & Yes & Yes & 0.8978 & 0.4272 & 0.3832 & 0.8224 & 0.6273 & 0.9603 & 0.0435 & 0.0776\\
+Decision Tree & Yes & No & 0.9143 & 0.3711 & 0.3988 & 0.7727 & 0.3699 & 0.9828 & 0.0782 & 0.0536\\
+Decision Tree & Yes & Yes & 0.8068 & 0.4798 & 0.3763 & 0.7564 & 0.6966 & 0.8507 & 0.2074 & 0.1646\\
+MLP & Yes & No & 0.9202 & 0.2866 & 0.3000 & 0.8099 & 0.1479 & 0.9986 & 0.0000 & 0.0000\\
+MLP & Yes & Yes & 0.7301 & \textbf{0.5232} & 0.3655 & 0.7910 & 0.7013 & 0.7585 & 0.3273 & 0.3059\\
+\bottomrule
+\end{tabularx}
+
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize S1--S4: Severity 1--4. Bold values are the highest for accuracy, macro recall, macro F1-score, and AUC.}
+\end{table*}
+
+Fig.~\ref{fig:macrof1} compares the four models, and Fig.~\ref{fig:recall} shows recall for each severity level in the Random Forest ablation.
+
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, width=\columnwidth, height=4.6cm, bar width=7pt,
+  ymin=0, ymax=0.5, ylabel={Macro F1-score}, ylabel style={font=\footnotesize},
+  symbolic x coords={Random Forest,XGBoost,Decision Tree,MLP}, xtick=data,
+  tick label style={font=\footnotesize}, enlarge x limits=0.15,
+  legend style={font=\footnotesize, at={(0.5,1.03)}, anchor=south, legend columns=-1, draw=none,
+    /tikz/every even column/.append style={column sep=8pt}},
+  ymajorgrids, grid style={gray!25}]
+\addplot[fill=gray!35, draw=gray!70!black] coordinates {(Random Forest,0.3234) (XGBoost,0.3387) (Decision Tree,0.3988) (MLP,0.3)};
+\addplot[fill=blue!45, draw=blue!60!black] coordinates {(Random Forest,0.4205) (XGBoost,0.3832) (Decision Tree,0.3763) (MLP,0.3655)};
+\legend{Without SMOTE, With SMOTE}
+\end{axis}
+\end{tikzpicture}
+\caption{Macro F1-score of the four models with temporal features, with and without SMOTE. Values are from Table~\ref{tab:main}.}
+\label{fig:macrof1}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, width=\columnwidth, height=4.6cm, bar width=5pt,
+  ymin=0, ymax=1.05, ylabel={Recall}, ylabel style={font=\footnotesize},
+  symbolic x coords={S1,S2,S3,S4}, xtick=data,
+  tick label style={font=\footnotesize}, enlarge x limits=0.15,
+  legend style={font=\scriptsize, at={(0.5,1.03)}, anchor=south, legend columns=2, draw=none,
+    /tikz/every even column/.append style={column sep=8pt}},
+  legend cell align=left,
+  ymajorgrids, grid style={gray!25}]
+\addplot[fill=gray!20, draw=gray!70!black] coordinates {(S1,0.044) (S2,0.9996) (S3,0.0028) (S4,0.0085)};
+\addplot[fill=gray!55, draw=gray!80!black] coordinates {(S1,0.4288) (S2,0.9031) (S3,0.2292) (S4,0.2034)};
+\addplot[fill=blue!25, draw=blue!60!black] coordinates {(S1,0.1816) (S2,0.9987) (S3,0.0079) (S4,0.0148)};
+\addplot[fill=blue!60, draw=blue!70!black] coordinates {(S1,0.5684) (S2,0.9676) (S3,0.1083) (S4,0.0707)};
+\legend{{No temporal, no SMOTE},{No temporal, SMOTE},{Temporal, no SMOTE},{Temporal, SMOTE}}
+\end{axis}
+\end{tikzpicture}
+\caption{Recall for each severity level in the Random Forest ablation. S1--S4: Severity 1--4. Values are from Table~\ref{tab:main}.}
+\label{fig:recall}
+\end{figure}
+
+\subsubsection{Effect of Temporal Features}
+
+Without SMOTE, adding temporal features increased the Random Forest macro F1-score from 0.2659 to 0.3234 and AUC from 0.8146 to 0.8492. Severity 1 recall increased from 0.0440 to 0.1816. Recall for Severities 3 and 4 also increased, but remained below 0.02.
+
+The results with SMOTE were mixed. Adding temporal features increased accuracy from 0.8515 to 0.9057, macro F1-score from 0.4022 to 0.4205, and AUC from 0.7954 to 0.8366. Severity 1 recall also increased, from 0.4288 to 0.5684. However, macro recall fell from 0.4411 to 0.4287. Recall fell from 0.2292 to 0.1083 for Severity 3 and from 0.2034 to 0.0707 for Severity 4. A higher macro F1-score therefore did not mean better detection of every minority class. Without repeated experiments, it is not possible to tell whether the smaller differences would remain with other data splits or random seeds.
+
+\subsubsection{Effect of SMOTE}
+
+For the Random Forest with temporal features, SMOTE increased macro F1-score from 0.3234 to 0.4205 and Severity 1 recall from 0.1816 to 0.5684. Severity 4 recall increased from 0.0148 to 0.0707, but remained low. Accuracy fell from 0.9216 to 0.9057, and AUC fell from 0.8492 to 0.8366.
+
+The effect of SMOTE depended on the model. It increased macro F1-score for Random Forest, XGBoost, and MLP, but reduced it for Decision Tree. It increased macro recall for all four models. SMOTE therefore changed the balance between metrics and classes, rather than improving every result.
+
+\subsubsection{Comparison of Models}
+
+XGBoost without SMOTE had the highest accuracy (0.9219) and AUC (0.8542), but its recall for Severities 3 and 4 was below 0.02. MLP with SMOTE had the highest macro recall (0.5232) and the highest Severity 4 recall (0.3059), but its accuracy was only 0.7301. Random Forest with temporal features and SMOTE had the highest macro F1-score (0.4205).
+
+The best model depends on the application. A system intended to detect more Severity 4 accidents may favor a different model from one selected by macro F1-score. Accuracy alone would be misleading here: the Severity 2 baseline has a higher accuracy (0.9186) than the selected configuration (0.9057), but its macro F1-score is only 0.2394.
+
+\subsection{Comparison of Results at Different Severity Levels}
+
+Table~\ref{tab:confusion} shows the confusion matrix for the selected configuration. It correctly classified 50,266 of the 55,502 test records. Severity 2 was predicted for 1814 of the 2160 Severity 3 accidents (84.0\%) and 1169 of the 1288 Severity 4 accidents (90.8\%). These errors are a major limitation of the model.
+
+\begin{table}[!t]
+\caption{Confusion matrix for Random Forest with temporal features and SMOTE.}
+\label{tab:confusion}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{CCCCC}
+\toprule
+\textbf{Actual} & \textbf{Predicted S1} & \textbf{Predicted S2} & \textbf{Predicted S3} & \textbf{Predicted S4}\\
+\midrule
+S1 & 607 & 415 & 45 & 1\\
+S2 & 817 & 49,334 & 570 & 265\\
+S3 & 96 & 1814 & 234 & 16\\
+S4 & 15 & 1169 & 13 & 91\\
+\bottomrule
+\end{tabularx}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize S1--S4: Severity 1--4.}
+\end{table}
+
+Table~\ref{tab:report} shows the per-class results calculated from the confusion matrix. Severity 2 had an F1-score of 0.9513, compared with 0.4664 for Severity 1, 0.1549 for Severity 3, and 0.1096 for Severity 4. The model's overall accuracy does not reflect its weak results for Severities 3 and 4.
+
+\begin{table}[!t]
+\caption{Classification report for Random Forest with temporal features and SMOTE.}
+\label{tab:report}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{CCCCC}
+\toprule
+\textbf{Severity} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} & \textbf{Test Records}\\
+\midrule
+1 & 0.3954 & 0.5684 & 0.4664 & 1068\\
+2 & 0.9356 & 0.9676 & 0.9513 & 50,986\\
+3 & 0.2715 & 0.1083 & 0.1549 & 2160\\
+4 & 0.2440 & 0.0707 & 0.1096 & 1288\\
+\midrule
+Macro average & 0.4616 & 0.4287 & 0.4205 & 55,502\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Model Evaluation}
+
+\subsubsection{Effect of Adding Duration, Distance, and City}
+
+Table~\ref{tab:extra} compares the selected configuration with the same setup plus duration, distance, and city. Adding all three increased macro F1-score from 0.4205 to 0.5786 and AUC from 0.8366 to 0.9360. Severity 3 recall increased from 0.1083 to 0.6560, but Severity 4 recall fell from 0.0707 to 0.0357.
+
+\begin{table*}[!t]
+\caption{Random Forest results with and without the three additional features.}
+\label{tab:extra}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{lcCCCCCCCC}
+\toprule
+\textbf{Feature Set} & \textbf{Features} & \textbf{Accuracy} & \textbf{Macro Recall} & \textbf{Macro F1} & \textbf{AUC} & \textbf{Recall S1} & \textbf{Recall S2} & \textbf{Recall S3} & \textbf{Recall S4}\\
+\midrule
+Selected & 36 & 0.9057 & 0.4287 & 0.4205 & 0.8366 & 0.5684 & 0.9676 & 0.1083 & 0.0707\\
+Selected + three features & 39 & 0.9341 & 0.6189 & 0.5786 & 0.9360 & 0.8127 & 0.9711 & 0.6560 & 0.0357\\
+\bottomrule
+\end{tabularx}
+
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize Both configurations use temporal features and SMOTE. The three added features are duration, distance, and city. S1--S4: Severity 1--4.}
+\end{table*}
+
+Duration depends on the end time, which is not known when an accident begins. The affected distance may also be unknown at that point. Both may be related to the traffic impact represented by the severity label. City, however, may be known at prediction time. Because all three features were added together, this experiment does not show how much each one contributed. The increase cannot be attributed only to post-accident information. Adding each feature separately would be needed to measure its effect.
+
+\subsubsection{Feature Importance}
+
+Table~\ref{tab:importance} shows the ten highest impurity-based importance scores from the 100-tree Random Forest model. The importance scores for all 36 features sum to one. Month had the highest score, followed by hour. The six temporal features together accounted for 0.380 of the total. The deployed 40-tree model gives almost the same ranking.
+
+\begin{table}[!t]
+\caption{Ten highest impurity-based feature importance scores from the 100-tree model.}
+\label{tab:importance}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{CCCC}
+\toprule
+\textbf{Feature} & \textbf{Importance} & \textbf{Feature} & \textbf{Importance}\\
+\midrule
+Month & 0.1205 & State & 0.0541\\
+Hour & 0.0826 & Traffic signal & 0.0496\\
+Start latitude & 0.0700 & Day of week & 0.0485\\
+Start longitude & 0.0692 & Rush hour & 0.0446\\
+Season & 0.0579 & Pressure & 0.0420\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+These scores show how the trained trees used the features. They do not show that a feature causes severe accidents or improves performance on new data. Impurity-based importance can favor features with many possible values and can divide importance among related features, such as month and season. The scores also reflect training data balanced with SMOTE. The ablation results provide more direct evidence of how the temporal features affected test performance.
+
+\subsubsection{Comparison with Existing Studies}
+
+Table~\ref{tab:comparison} compares this study with the base paper and another study of US accident data. Their reported scores cannot be used to rank the methods because the data, inputs, number of classes, models, resampling methods, and evaluation procedures differ.
+
+\begin{table*}[!t]
+\caption{Comparison with related studies. The scores are not directly comparable.}
+\label{tab:comparison}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.7cm}c>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{4.2cm}}
+\toprule
+\textbf{Study} & \textbf{Classes} & \textbf{Time and Distance Inputs} & \textbf{Class Balancing} & \textbf{Reported Result}\\
+\midrule
+Tang \textit{et al.}~\cite{tang2025} (base paper) & 3 & Distance and light conditions; no separate hour, day-of-week, or month inputs listed & Under-sampling and over-sampling with replacement & Accuracy: 94\% (MLP + Random Forest)\\
+Alotaibi~\cite{alotaibi2025} & 4 & Start time, end time, and distance & SMOTE; order relative to the split not clearly stated & Accuracy: 0.96 before SMOTE and 0.95 after\\
+This study & 4 & Six start-time features and light conditions; duration and distance excluded & SMOTE on training data only & Accuracy: 0.906; macro F1-score: 0.421\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+The evaluation data also appear to differ. The flowchart in Tang \textit{et al.}~\cite{tang2025} (their Fig.~1) places under-sampling and over-sampling before model training. The paper does not clearly describe how the training and evaluation records were separated. Each confusion matrix in their Fig.~10 contains 19,402 records. Based on the row totals, 12,734 of these (65.6\%) are mild accidents, compared with 92.13\% in the original data shown in their Fig.~6. This suggests that the evaluation data may have been resampled, but the paper does not confirm this. The confusion matrix for their MLP and Random Forest combination gives an accuracy of 0.943, which matches the reported 94\%. In the present study, the test set was not resampled, and 91.86\% of its records are Severity 2. Accuracy, precision, and F1-score can change with the class distribution, so these differences limit direct comparison. They do not show that the earlier results are incorrect. A direct comparison would need to use the same records, classes, inputs, and data split.
+
+\section{System Architecture, DevOps Pipeline \& Reproducibility}
+\label{sec:deployment}
+
+\subsection{Deployed Model}
+
+A web prototype was developed using the selected type of model: a Random Forest with temporal features and SMOTE. Its preprocessing steps and model are stored together, and it has 36 inputs. The saved 100-tree model was 165~MB, which exceeds GitHub's 100~MB file limit. The deployed model therefore keeps the first 40 of its 100 trees, without retraining. The results in Section~\ref{sec:results} come from the 100-tree model. Table~\ref{tab:deployed} compares the two models on the same test set. The deployed model had a macro F1-score of 0.4197, compared with 0.4205, and Severity 4 recall of 0.0691, compared with 0.0707. The two models gave the same prediction for 99.0\% of the test records.
+
+\begin{table}[!t]
+\caption{Full and deployed Random Forest models on the same test set.}
+\label{tab:deployed}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{1.9cm}CCCCC@{}}
+\toprule
+\textbf{Model} & \textbf{Accuracy} & \textbf{Macro F1} & \textbf{AUC} & \textbf{Recall S3} & \textbf{Recall S4}\\
+\midrule
+Full (100 trees) & 0.9057 & 0.4205 & 0.8366 & 0.1083 & 0.0707\\
+Deployed (40 trees) & 0.9042 & 0.4197 & 0.8317 & 0.1139 & 0.0691\\
+\bottomrule
+\end{tabularx}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize Both use temporal features and SMOTE. S3--S4: Severity 3--4.}
+\end{table}
+
+\subsection{System Architecture}
+
+The prototype has three services, as Fig.~\ref{fig:deployment} shows. The frontend is an Angular application, built as static files and served by nginx. It sends all \texttt{/api} requests to a PHP~8.4 backend, which handles registration, login, accident records, and saved predictions. The backend passes prediction requests to a Python service that runs the saved model with Flask and gunicorn. The model service has no public port, so every prediction goes through the login check in the PHP backend.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.72\textwidth]{fig_architecture}
+\caption{Architecture of the web prototype. Only the frontend and the PHP backend have ports on the host. The browser normally uses the nginx route, but allowed web addresses can also call the backend directly.}
+\label{fig:deployment}
+\end{figure*}
+
+The backend stores users, sessions, and predictions in a SQLite database. Passwords are stored as bcrypt hashes, and session tokens as SHA-256 hashes. Cross-origin resource sharing (CORS) is limited to the addresses listed in the configuration. The records page shows a 2000-record sample of the cleaned dataset, stratified by severity. The sample may include training records, so predictions on it are a demonstration, not an evaluation.
+
+\subsection{Docker Compose Setup}
+
+Each service has its own Dockerfile and version tag. The frontend and PHP images use multi-stage builds, so build tools are left out of the final images. One command, \texttt{docker compose up -d -{}-build}, builds and starts the system on a bridge network. Health checks control the start order: first the model service, then the PHP backend, then the frontend. Ports, allowed addresses, file paths, and image tags are set through environment variables, with an example file in the repository.
+
+\subsection{Continuous Integration}
+
+Three GitHub Actions workflows check the code (Fig.~\ref{fig:ci}):
+\begin{enumerate}
+\item \textbf{Backend:} Runs only when the PHP code changes. It installs the Composer packages, checks the syntax, runs PHPStan and PHPUnit, and archives the build.
+\item \textbf{Frontend:} Runs only when the Angular code changes. It runs ESLint, type checks, unit tests, and the production build.
+\item \textbf{Integration:} Runs on every change. It tests the model service, starts all containers with Docker Compose, and runs end-to-end tests in a real browser with Playwright. It also runs the Ansible playbook twice and fails if the second run changes anything.
+\end{enumerate}
+
+The first two workflows are separate, so a failure in one does not affect the result of the other. Deployment jobs belong to the integration workflow and start only after all of its tests pass.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.72\textwidth]{fig_ci}
+\caption{GitHub Actions workflows. The backend and frontend workflows are independent. Deployment depends on the integration workflow.}
+\label{fig:ci}
+\end{figure*}
+
+\subsection{Cloud Deployment}
+
+% TODO after the EC2 deployment: replace the last sentence with the instance type,
+% region, public address, deployment time, and response times that you measured.
+The repository includes scripts for an Ubuntu server on Amazon Web Services (AWS) Elastic Compute Cloud (EC2). They install Docker, start the same Compose file with the web page on port 80, and run the Ansible playbook. The planned security group allows SSH from one address only, and public access to ports 80 and 8080. The cloud deployment had not been carried out when this version was written, so no EC2 measurements are reported.
+
+\subsection{Configuration Management with Ansible}
+
+An Ansible playbook installs \texttt{htop}, \texttt{curl}, and \texttt{net-tools} in all three containers and runs each tool to check it. Ansible connects through the Docker engine, so the containers do not need SSH. The playbook handles both Debian and Alpine images. In a local test, the first run changed all three containers and the second run reported no changes, which shows that the playbook is idempotent. The tools are lost when a container is recreated, so the playbook must run after each deployment.
+
+\subsection{Verification and Reproducibility}
+
+Table~\ref{tab:checks} lists the checks that were run on a Windows~11 computer with Docker Desktop. All of them passed. The browser tests also found a fault that unit tests had missed: after logging out, the page showed the registration form instead of the login form. It was corrected, and the tests were run again. At rest, the model service used about 407~MB of memory, the PHP backend 23~MB, and the frontend 14~MB. These are single readings, not a performance study.
+
+\begin{table}[!t]
+\caption{Software checks on the local system.}
+\label{tab:checks}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}Xc@{}}
+\toprule
+\textbf{Check} & \textbf{Scope} & \textbf{Passed}\\
+\midrule
+PHPUnit & PHP backend & 13 of 13\\
+PHPStan (level 6) & PHP backend & No errors\\
+Vitest & Angular frontend & 5 of 5\\
+pytest & Model service & 5 of 5\\
+Playwright & All containers & 5 of 5\\
+Ansible, second run & All containers & 0 changes\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The code, saved model, dataset sample, preparation script, and paper source are in a public repository~\cite{repository}. Running the preparation script on the full dataset again gave the 2,009,085 and 277,506 record counts in Table~\ref{tab:data}. The PHP and Node.js packages are fixed by lock files, and the model libraries have fixed versions. The base images are identified by tags that can change, so later builds may differ slightly. These checks show that the software works in the tested environment. They do not measure model accuracy or show that the system is ready for production.
+
+\section{Discussion and Conclusions}
+\label{sec:conclusions}
+
+\subsection{Discussion}
+
+This study extends the inputs considered by Tang \textit{et al.}~\cite{tang2025} by adding features derived from the accident start time. In the Random Forest ablation, these features increased macro F1-score from 0.266 to 0.323 without SMOTE and from 0.402 to 0.421 with SMOTE. The increase was smaller with SMOTE, and the effect was not the same for every class. With SMOTE, temporal features increased Severity 1 recall from 0.429 to 0.568. However, recall fell from 0.229 to 0.108 for Severity 3 and from 0.203 to 0.071 for Severity 4. Temporal features therefore did not improve the detection of all minority classes.
+
+The results also show why a single metric is not enough. Always predicting Severity 2 gives a higher accuracy (0.919) than the selected configuration (0.906), but a lower macro F1-score (0.239 compared with 0.421). Tang \textit{et al.}~\cite{tang2025} also report results for each of their severity levels. Reporting per-class results is therefore not a new contribution of this study, but it is needed to understand the results for all four classes.
+
+Adding duration, distance, and city together increased macro F1-score to 0.579. Their individual effects remain unknown, so the increase cannot be attributed only to post-accident information. This result shows why studies should state when each input becomes available.
+
+\subsection{Limitations}
+\label{sec:limitations}
+
+This study has several limitations:
+\begin{itemize}
+\item \textbf{No reproduction of the base method:} The combined MLP approach and resampling method used by Tang \textit{et al.}~\cite{tang2025} were not reproduced. The effect of adding temporal features to their approach is therefore unknown.
+\item \textbf{Single split and seed:} Results come from one data split and one random seed. No confidence intervals or statistical tests were calculated, so small differences should be interpreted with caution.
+\item \textbf{Model selection:} The test set was used both to compare models and to report results. Without a separate validation set or nested cross-validation, the selected configuration's score may be optimistic. No systematic hyperparameter search was performed.
+\item \textbf{Weak minority-class results:} The selected configuration had low recall for Severity 3 (0.108) and Severity 4 (0.071). It is not suitable for safety decisions.
+\item \textbf{Deployed model size:} To meet GitHub's file-size limit, the deployed model uses 40 of the 100 trees. Its results differ slightly from those of the evaluated model (Table~\ref{tab:deployed}).
+\item \textbf{SMOTE with mixed data:} Standard SMOTE treated encoded categories and binary values as numbers, so some synthetic records may be unrealistic. Ordinal encoding also gives categories an artificial order. SMOTE for Nominal and Continuous features (SMOTENC) was not tested.
+\item \textbf{Data filtering:} Duration was not a model input in the main experiments, but was used to remove records. This information would not be available for a new accident. Removing records with missing values may also have introduced bias, especially because some removed records were missing only columns that were not model inputs.
+\item \textbf{Input availability:} Weather and light values came from accident records. Their availability and accuracy at prediction time were not tested.
+\item \textbf{Generalization:} The sample covers part of 2022--2023 and was split randomly, not by date or location. Similar or related accidents could therefore appear in both sets. The results may not apply to later periods or other locations.
+\item \textbf{Temporal encoding:} Hour, month, and day of week were not encoded as cycles. For example, hours 23 and 0 are close in time but far apart as numbers. The same rush-hour definition was used for every location and did not account for holidays.
+\item \textbf{Severity label:} Severity represents impact on traffic, not injuries. Reporting may also vary among data sources and locations.
+\item \textbf{Additional features:} Duration, distance, and city were added together, so their individual effects are unknown.
+\item \textbf{Reproducibility:} The saved notebook does not contain the output of the newer experiment cells. The reported scores come from the saved results file. The data preparation steps were later repeated with the same software versions and random seeds. This produced the same 55,502 test records, and the saved 100-tree model reproduced the reported metrics and confusion matrix exactly. The other nine configurations were not retrained.
+\end{itemize}
+
+\subsection{Conclusions and Future Work}
+
+Adding six temporal features increased macro F1-score in the Random Forest ablation, both with and without SMOTE. Random Forest with temporal features and SMOTE had the highest macro F1-score among the ten main configurations. However, with SMOTE, temporal features reduced Severity 3 and 4 recall. The selected configuration identified only 7.1\% of Severity 4 accidents and is not suitable for safety decisions. The web prototype and automated checks make the software easier to build and test, but do not show that its predictions are reliable enough for real-world use.
+
+Future work should add the temporal features to the combined MLP approach used by Tang \textit{et al.}~\cite{tang2025} and compare the results using the same records and data split. It should also repeat the experiments with several random seeds and report averages, variation, and paired comparisons. Cross-validation should fit preprocessing and apply SMOTE separately within each training fold. Model selection should use validation data, with a separate test set kept for the final evaluation. Testing on later accidents and different locations would show how well the results generalize.
+
+Duration, distance, and city should also be added separately to measure their individual effects. SMOTENC, class weighting, and threshold adjustment could be compared, along with cyclical time features. Permutation importance and other explanation methods could be applied to a separate test set. The availability of weather and light data should be tested under real prediction conditions. The prototype would need encrypted connections (HTTPS), limits on login attempts, security testing, load testing, and further model evaluation before real-world use.
+
+\section*{Data and Code Availability}
+
+The US Accidents dataset is publicly available on Kaggle at \url{https://www.kaggle.com/datasets/sobhanmoosavi/us-accidents}. The code, saved results file, dataset sample, and web prototype are available in the project repository~\cite{repository}.
+
+\section*{Acknowledgment}
+
+% TEMPORARY TEXT: replace the parts in square brackets before submitting.
+The author would like to thank [Instructor name] for guidance throughout this project, and the Department of Creative Technologies, Air University, Islamabad, for its support. [Add the names of anyone else who helped, or remove this sentence.] An AI assistant, Claude (Anthropic), was used to help draft and edit the text of this paper, create the figures, and develop and test parts of the code, Docker setup, and continuous integration workflow. [Check your course rules and the current IEEE policy, and update this statement if needed.]
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
