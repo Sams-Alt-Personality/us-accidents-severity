@@ -1,0 +1,4 @@
+ID,Severity,Start_Time,City,State,Temperature(F),Weather_Condition
+A-1,2,2022-01-05 08:00:00,Los Angeles,CA,64.0,Fair
+A-2,3,2022-03-04 22:10:00,Houston,TX,58,Rain
+A-3,2,2022-07-10 15:30:00,Dallas,TX,82.0,Clear
