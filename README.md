@@ -129,7 +129,19 @@ python -m pytest -q
 
 The backend and frontend workflows are separate, so one can fail without affecting the other. The deployment jobs are part of `integration-e2e.yml` and start only if every test in it passes. [GitHub Pages](https://sams-alt-personality.github.io/us-accidents-severity/) gets the static page only, so login and predictions are turned off there.
 
-<!-- CI_EVIDENCE -->
+Passing runs on `main` for commit `0481373`. The EC2 job is skipped because no server is set up yet.
+
+**Backend CI** ([run](https://github.com/Sams-Alt-Personality/us-accidents-severity/actions/runs/50635350237))
+
+![Backend CI passed](docs/evidence/ci-backend.png)
+
+**Frontend CI** ([run](https://github.com/Sams-Alt-Personality/us-accidents-severity/actions/runs/50635350219))
+
+![Frontend CI passed](docs/evidence/ci-frontend.png)
+
+**Integration and E2E gate** ([run](https://github.com/Sams-Alt-Personality/us-accidents-severity/actions/runs/50635350269))
+
+![Integration and E2E gate passed](docs/evidence/ci-integration.png)
 
 Branches: `main` holds released versions, `develop` collects finished work, and `feature/*` is for changes in progress.
 
