@@ -171,6 +171,6 @@ Output: [first run](docs/evidence/ansible-run-1.txt), [second run](docs/evidence
 - PDF: [`paper/Journal_Manuscript.pdf`](paper/Journal_Manuscript.pdf)
 - Source: [`paper/main.tex`](paper/main.tex), [`paper/references.bib`](paper/references.bib) and `paper/figures/`
 
-The paper uses the IEEE journal template (IEEEtran). It is a draft and has not been submitted or published.
+The paper uses the MDPI template, which is in `paper/Definitions/`. The target journal is [*Systems*](https://www.mdpi.com/journal/systems), where the baseline paper was published. It is a draft and has not been submitted or published.
 
 > S. Ayyaz, "Traffic accident severity prediction using temporal features and SMOTE," unpublished manuscript, Air University, Islamabad, Pakistan, 2026.

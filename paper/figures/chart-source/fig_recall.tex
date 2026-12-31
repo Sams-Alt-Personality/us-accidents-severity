@@ -1,0 +1,22 @@
+% Source of figures/fig_recall.pdf
+\documentclass[border=1pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{mathpazo}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, width=11cm, height=3.7cm, bar width=15pt,
+  ymin=0, ymax=1.15, ylabel={Recall}, ylabel style={font=\footnotesize},
+  symbolic x coords={Severity 1,Severity 2,Severity 3,Severity 4}, xtick=data,
+  tick label style={font=\footnotesize}, enlarge x limits=0.17,
+  nodes near coords, every node near coord/.append style={font=\scriptsize, /pgf/number format/fixed, /pgf/number format/fixed zerofill, /pgf/number format/precision=3},
+  legend style={font=\footnotesize, at={(0.5,1.04)}, anchor=south, legend columns=-1, draw=none, /tikz/every even column/.append style={column sep=8pt}},
+  ymajorgrids, grid style={gray!25}]
+\addplot[fill=teal!65, draw=teal!80!black] coordinates {(Severity 1,0.568) (Severity 2,0.968) (Severity 3,0.108) (Severity 4,0.071)};
+\addplot[fill=orange!70, draw=orange!80!black] coordinates {(Severity 1,0.429) (Severity 2,0.903) (Severity 3,0.229) (Severity 4,0.203)};
+\legend{Best: with temporal features, Second: without temporal features}
+\end{axis}
+\end{tikzpicture}
+\end{document}
