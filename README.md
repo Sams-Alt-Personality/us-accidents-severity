@@ -129,7 +129,7 @@ python -m pytest -q
 
 The backend and frontend workflows are separate, so one can fail without affecting the other. The deployment jobs are part of `integration-e2e.yml` and start only if every test in it passes. [GitHub Pages](https://sams-alt-personality.github.io/us-accidents-severity/) gets the static page only, so login and predictions are turned off there.
 
-Passing runs on `main` for commit `0481373`. The EC2 job is skipped because no server is set up yet.
+Passing runs on `main` for commit `0481373`. The EC2 job is skipped because the server is updated by hand, so GitHub has no access to it.
 
 **Backend CI** ([run](https://github.com/Sams-Alt-Personality/us-accidents-severity/actions/runs/50635350237))
 
@@ -155,7 +155,14 @@ Container status: [`compose-ps.txt`](docs/evidence/compose-ps.txt)
 
 ## 5. AWS EC2 and Ansible
 
-**EC2:** Not deployed yet. [`deploy/README.md`](deploy/README.md) has the instance settings, security group rules and commands.
+**EC2:** Running since 21 December 2026 on a `t3.small` server in Sydney (`ap-southeast-2`). [`deploy/README.md`](deploy/README.md) has the instance settings, security group rules and commands.
+
+- Page: <http://3.25.189.1>
+- PHP API: <http://3.25.189.1:8080/api/health>
+
+Checked on 31 December 2026 from Pakistan with 20 requests to each address. All succeeded, with a median response time of 0.42 s for the page and 0.43 s for the API. Port 5000 (the model service) is not reachable from outside. The address changes if the server is stopped and started, and there is no HTTPS, so use a made-up email and password.
+
+![Application running on AWS EC2](docs/evidence/aws-live.jpg)
 
 **Ansible:** [`install_monitoring.yml`](ansible/install_monitoring.yml) installs and checks `htop`, `curl` and `net-tools` in all three containers. With the containers running, use PowerShell from the project root:
 
